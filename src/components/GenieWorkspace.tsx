@@ -4,10 +4,9 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   Activity,
   BarChart3,
-  Bot,
   CloudRain,
   Compass,
-  Flame,
+  Home,
   KeyRound,
   Lock,
   MessageSquare,
@@ -23,6 +22,7 @@ import {
   Sun,
   Terminal,
   Truck,
+  User,
   X,
 } from "lucide-react";
 import {
@@ -38,11 +38,14 @@ import {
   type WeatherCondition,
 } from "@/lib/types";
 import { CartDrawer } from "./CartDrawer";
+import { HomeHero } from "./HomeHero";
 import { InsightsMemoryHub } from "./InsightsMemoryHub";
 import { IntelligenceHub } from "./IntelligenceHub";
 import { MarkdownText } from "./MarkdownText";
 import { McpConsole } from "./McpConsole";
 import { OpsAdminHub } from "./OpsAdminHub";
+import { BrandLogo, GenieAvatar } from "./ui/BrandMark";
+import { EmptyState, ThemeToggle } from "./ui/Glass";
 import { OrderTrackerCard } from "./OrderTrackerCard";
 import { RestaurantExplorer } from "./RestaurantExplorer";
 
@@ -63,7 +66,7 @@ const QUICK_PROMPTS = [
   "Track mera order",
 ];
 
-type TabKey = "chat" | "intelligence" | "explore" | "insights" | "orders" | "ops" | "mcp";
+type TabKey = "home" | "chat" | "intelligence" | "explore" | "insights" | "orders" | "ops" | "mcp";
 
 export function GenieWorkspace() {
   const [token, setToken] = useState<string>("");
@@ -71,7 +74,22 @@ export function GenieWorkspace() {
   const [cart, setCart] = useState<CartView | null>(null);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [weather, setWeather] = useState<WeatherCondition>("CLEAR");
-  const [tab, setTab] = useState<TabKey>("chat");
+  const [tab, setTab] = useState<TabKey>("home");
+  const [explorePreset, setExplorePreset] = useState<{ query?: string; diet?: string }>({});
+  const [darkMode, setDarkMode] = useState(false);
+
+  useEffect(() => {
+    setDarkMode(document.documentElement.classList.contains("dark"));
+  }, []);
+
+  function toggleTheme() {
+    setDarkMode((prev) => {
+      const next = !prev;
+      document.documentElement.classList.toggle("dark", next);
+      window.localStorage.setItem("tg_theme", next ? "dark" : "light");
+      return next;
+    });
+  }
 
   const [cartOpen, setCartOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -356,6 +374,46 @@ export function GenieWorkspace() {
     }
   }
 
+  function triggerVoiceInput() {
+    const win = window as unknown as {
+      SpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+        onerror: () => void;
+        onend: () => void;
+        start: () => void;
+      };
+      webkitSpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+        onerror: () => void;
+        onend: () => void;
+        start: () => void;
+      };
+    };
+    const SR = win.SpeechRecognition || win.webkitSpeechRecognition;
+    if (!SR) {
+      showToast("Voice input not supported in this browser — use text input.", "error");
+      return;
+    }
+    const rec = new SR();
+    rec.lang = voiceLang;
+    rec.interimResults = false;
+    setListening(true);
+    rec.onresult = (e) => {
+      const transcript = e.results?.[0]?.[0]?.transcript || "";
+      if (transcript) {
+        setInput(transcript);
+        showToast("Voice captured — review text before sending.", "ok");
+      }
+    };
+    rec.onerror = () => setListening(false);
+    rec.onend = () => setListening(false);
+    rec.start();
+  }
+
   function handleOrderPlaced(order: OrderRecord) {
     setOrders((prev) => [order, ...prev]);
     setActiveOrderId(order.id);
@@ -364,48 +422,36 @@ export function GenieWorkspace() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF9F7]">
-      {/* Top Navbar */}
-      <header className="sticky top-0 z-30 bg-slate-950 text-white border-b border-slate-800 shadow-sm">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+    <div className="min-h-screen flex flex-col pb-24 lg:pb-6">
+      {/* Floating Frosted Glass Navbar */}
+      <header className="sticky top-2 z-30 mx-2 sm:mx-4 lg:mx-auto lg:w-full lg:max-w-7xl rounded-2xl glass-nav transition-colors">
+        <div className="px-4 sm:px-5 h-16 flex items-center justify-between gap-3">
           {/* Brand */}
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-saffron-400 to-saffron-600 flex items-center justify-center shadow-lg shadow-saffron-500/20 shrink-0">
-              <Flame className="w-5 h-5 text-white" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h1 className="text-sm sm:text-base font-bold tracking-tight truncate">
-                  Twiggy Genie
-                </h1>
-                <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-500/40 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse-dot" />
-                  Zero-Trust MCP
-                </span>
-              </div>
-              <p className="hidden md:block text-[11px] text-slate-400">
-                Deterministic policy kernel • /mcp Streamable HTTP • India AI Open R2
-              </p>
-            </div>
-          </div>
+          <button
+            type="button"
+            onClick={() => setTab("home")}
+            className="text-left focus:outline-none rounded-xl"
+          >
+            <BrandLogo showTagline />
+          </button>
 
           {/* Right Controls */}
           <div className="flex items-center gap-2">
             {/* Weather hook selector */}
-            <div className="hidden sm:flex items-center gap-1.5 rounded-lg bg-slate-900 border border-slate-700 px-2 py-1 text-xs">
+            <div className="hidden md:flex items-center gap-1.5 rounded-xl bg-white/70 dark:bg-white/5 border border-stone-200/80 dark:border-white/10 px-2.5 py-1.5 text-xs">
               {weather === "CLEAR" ? (
-                <Sun className="w-3.5 h-3.5 text-amber-400" />
+                <Sun className="w-3.5 h-3.5 text-amber-500" />
               ) : (
-                <CloudRain className="w-3.5 h-3.5 text-sky-400" />
+                <CloudRain className="w-3.5 h-3.5 text-sky-500" />
               )}
               <select
                 value={weather}
                 onChange={(e) => changeWeather(e.target.value as WeatherCondition)}
-                className="bg-transparent text-[11px] font-medium text-slate-200 focus:outline-none cursor-pointer"
+                className="bg-transparent text-[11px] font-medium text-stone-700 dark:text-stone-200 focus:outline-none cursor-pointer"
                 title="Weather ETA hook"
               >
                 {ALL_WEATHER_CONDITIONS.map((w) => (
-                  <option key={w} value={w} className="bg-slate-900">
+                  <option key={w} value={w} className="bg-white dark:bg-[#211916]">
                     {w.replace("_", " ")}
                   </option>
                 ))}
@@ -416,28 +462,30 @@ export function GenieWorkspace() {
             {user && (
               <button
                 onClick={() => setProfileOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 border border-slate-700 hover:border-saffron-400 px-2.5 py-1.5 text-xs transition"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-white/75 dark:bg-white/5 border border-stone-200/80 dark:border-white/10 hover:border-brand-400 px-2.5 py-1.5 text-xs transition"
               >
-                <Shield className="w-3.5 h-3.5 text-emerald-400" />
-                <span className="font-semibold text-white">{user.diet_preference}</span>
+                <Shield className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                <span className="font-semibold text-stone-800 dark:text-stone-100">{user.diet_preference}</span>
                 {user.allergens.length > 0 && (
-                  <span className="hidden sm:inline rounded bg-red-500/25 px-1.5 py-0.5 text-[10px] font-bold text-red-300">
+                  <span className="hidden sm:inline rounded-md bg-red-100 dark:bg-red-500/25 px-1.5 py-0.5 text-[10px] font-bold text-red-700 dark:text-red-300">
                     No {user.allergens.join(", ")}
                   </span>
                 )}
-                <SlidersHorizontal className="w-3 h-3 text-slate-400" />
+                <SlidersHorizontal className="w-3 h-3 text-stone-400" />
               </button>
             )}
+
+            <ThemeToggle dark={darkMode} onToggle={toggleTheme} />
 
             {/* Cart Button */}
             <button
               onClick={() => setCartOpen(true)}
-              className="relative inline-flex items-center gap-1.5 rounded-lg bg-saffron-500 hover:bg-saffron-600 px-3 py-1.5 text-xs font-semibold text-white transition shadow-sm"
+              className="relative inline-flex items-center gap-1.5 rounded-xl btn-gradient px-3.5 py-1.5 text-xs font-semibold text-white transition"
             >
               <ShoppingBag className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Cart</span>
               {cart && cart.item_count > 0 && (
-                <span className="ml-0.5 rounded-full bg-slate-950 px-1.5 py-0.2 text-[10px] font-bold text-saffron-300">
+                <span className="ml-0.5 rounded-full bg-stone-950/85 px-1.5 py-0.2 text-[10px] font-bold text-amber-300">
                   {cart.item_count}
                 </span>
               )}
@@ -445,21 +493,22 @@ export function GenieWorkspace() {
           </div>
         </div>
 
-            {/* Navigation Tabs */}
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 flex items-center gap-1 border-t border-slate-800/80 overflow-x-auto">
+        {/* Navigation Tabs */}
+        <div className="px-4 sm:px-5 flex items-center gap-1 border-t border-stone-200/60 dark:border-white/10 overflow-x-auto">
           {(
             [
-              { key: "chat", label: "Genie Chat", icon: MessageSquare },
-              { key: "intelligence", label: "RAG, Budget & Group", icon: Sparkles },
+              { key: "home", label: "Home", icon: Home },
+              { key: "chat", label: "Ask Genie", icon: MessageSquare },
+              { key: "intelligence", label: "Meal & Group", icon: Sparkles },
               { key: "explore", label: "Explore (120 / 3,000)", icon: Compass },
               { key: "insights", label: "Analytics & Memory", icon: BarChart3 },
               {
                 key: "orders",
-                label: `Order Tracker${orders.length ? ` (${orders.length})` : ""}`,
+                label: `Orders${orders.length ? ` (${orders.length})` : ""}`,
                 icon: Truck,
               },
-              { key: "ops", label: "Ops & Security", icon: Lock },
-              { key: "mcp", label: "MCP & Eval Hub", icon: Terminal },
+              { key: "ops", label: "Ops & GenieGuard", icon: Lock },
+              { key: "mcp", label: "MCP & Eval", icon: Terminal },
             ] as Array<{ key: TabKey; label: string; icon: React.ComponentType<{ className?: string }> }>
           ).map((item) => {
             const Icon = item.icon;
@@ -468,10 +517,10 @@ export function GenieWorkspace() {
               <button
                 key={item.key}
                 onClick={() => setTab(item.key)}
-                className={`flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-medium border-b-2 transition whitespace-nowrap ${
+                className={`flex items-center gap-1.5 px-3 py-2.5 text-xs font-semibold border-b-2 transition whitespace-nowrap ${
                   active
-                    ? "border-saffron-500 text-saffron-400"
-                    : "border-transparent text-slate-400 hover:text-slate-200"
+                    ? "border-brand-500 text-brand-600 dark:text-amber-400"
+                    : "border-transparent text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100"
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -504,27 +553,55 @@ export function GenieWorkspace() {
 
       {/* Main Content */}
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 sm:px-6 py-5">
+        {tab === "home" && (
+          <HomeHero
+            searchValue={input}
+            onSearchChange={setInput}
+            onAskGenie={(prompt) => {
+              setTab("chat");
+              if (prompt?.trim()) void sendMessage(prompt);
+            }}
+            onExplore={() => {
+              setExplorePreset({});
+              setTab("explore");
+            }}
+            onVoiceClick={triggerVoiceInput}
+            listening={listening}
+            onSelectCategory={(cat) => {
+              setExplorePreset({
+                query: cat.filterQuery,
+                diet: cat.filterDiet || "",
+              });
+              setTab("explore");
+            }}
+            activeDietLabel={user?.diet_preference || "JAIN"}
+            weatherLabel={weather.replace("_", " ")}
+            restaurantCount={120}
+            dishCount={3000}
+          />
+        )}
+
         {tab === "chat" && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             {/* Chat Column */}
-            <section className="lg:col-span-8 flex flex-col rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden h-[calc(100vh-12rem)] min-h-[540px]">
+            <section className="lg:col-span-8 flex flex-col rounded-3xl glass-panel overflow-hidden h-[calc(100vh-12.5rem)] min-h-[540px]">
               {/* Messages */}
               <div className="flex-1 overflow-y-auto p-5 space-y-4">
                 {messages.map((m) => (
                   <div
                     key={m.id}
-                    className={`flex gap-3 ${m.role === "user" ? "justify-end" : "justify-start"}`}
+                    className={`flex gap-3 animate-fade-up ${m.role === "user" ? "justify-end" : "justify-start"}`}
                   >
                     {m.role === "assistant" && (
-                      <div className="w-8 h-8 rounded-xl bg-slate-900 text-saffron-400 flex items-center justify-center shrink-0 mt-0.5">
-                        <Bot className="w-4 h-4" />
+                      <div className="mt-0.5 shrink-0">
+                        <GenieAvatar size={34} active={Boolean(m.streaming)} />
                       </div>
                     )}
                     <div
                       className={`max-w-[85%] rounded-2xl px-4 py-3 ${
                         m.role === "user"
-                          ? "bg-saffron-500 text-white text-sm shadow-sm"
-                          : "bg-slate-50 border border-slate-200 text-slate-800"
+                          ? "btn-gradient text-white text-sm shadow-md"
+                          : "surface-readable text-stone-800 dark:text-stone-100 shadow-sm"
                       }`}
                     >
                       {m.role === "user" ? (
@@ -532,16 +609,16 @@ export function GenieWorkspace() {
                       ) : (
                         <>
                           {m.traces && m.traces.length > 0 && (
-                            <div className="flex flex-wrap gap-1.5 mb-2.5 pb-2 border-b border-slate-200/80">
+                            <div className="flex flex-wrap gap-1.5 mb-2.5 pb-2 border-b border-stone-200/70 dark:border-white/10">
                               {m.traces.map((t) => (
                                 <span
                                   key={t.id}
                                   className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[10px] font-semibold border ${
                                     !t.ok || t.verdict === "BLOCKED"
-                                      ? "bg-red-50 text-red-700 border-red-200"
+                                      ? "bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border-red-200 dark:border-red-500/40"
                                       : t.verdict === "SANITIZED" || t.verdict === "HIGH_VALUE_STEP_UP"
-                                        ? "bg-amber-50 text-amber-800 border-amber-200"
-                                        : "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                        ? "bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-500/40"
+                                        : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/40"
                                   }`}
                                 >
                                   {t.tool} ({t.latency_ms}ms)
@@ -559,15 +636,15 @@ export function GenieWorkspace() {
               </div>
 
               {/* Quick Suggestions */}
-              <div className="px-4 py-2.5 border-t border-slate-100 bg-slate-50/70 flex gap-2 overflow-x-auto">
+              <div className="px-4 py-2.5 border-t border-stone-200/60 dark:border-white/10 bg-white/40 dark:bg-black/20 flex gap-2 overflow-x-auto">
                 {suggestedActions.map((prompt) => (
                   <button
                     key={prompt}
                     onClick={() => sendMessage(prompt)}
                     disabled={sending}
-                    className="shrink-0 inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-medium text-slate-700 hover:border-saffron-400 hover:text-saffron-700 transition"
+                    className="shrink-0 inline-flex items-center gap-1 rounded-full border border-stone-200/90 dark:border-white/15 bg-white/80 dark:bg-white/10 px-3 py-1 text-[11px] font-medium text-stone-700 dark:text-stone-200 hover:border-brand-400 hover:text-brand-600 dark:hover:text-amber-300 transition"
                   >
-                    <Sparkles className="w-3 h-3 text-saffron-500" />
+                    <Sparkles className="w-3 h-3 text-brand-500" />
                     {prompt}
                   </button>
                 ))}
@@ -579,13 +656,13 @@ export function GenieWorkspace() {
                   e.preventDefault();
                   void sendMessage();
                 }}
-                className="p-3 border-t border-slate-200 bg-white flex items-center gap-2"
+                className="p-3 border-t border-stone-200/70 dark:border-white/10 bg-white/70 dark:bg-[#211916]/80 backdrop-blur-md flex items-center gap-2"
               >
                 <select
                   value={voiceLang}
                   onChange={(e) => setVoiceLang(e.target.value as "en-IN" | "hi-IN" | "te-IN")}
                   aria-label="Voice language"
-                  className="hidden sm:block rounded-xl border border-slate-200 bg-slate-50 px-2 py-2.5 text-[11px] font-medium"
+                  className="hidden sm:block rounded-xl border border-stone-200 dark:border-white/15 bg-white/80 dark:bg-white/5 px-2 py-2.5 text-[11px] font-medium text-stone-700 dark:text-stone-200"
                 >
                   <option value="en-IN">EN</option>
                   <option value="hi-IN">HI</option>
@@ -593,51 +670,13 @@ export function GenieWorkspace() {
                 </select>
                 <button
                   type="button"
-                  onClick={() => {
-                    const win = window as unknown as {
-                      SpeechRecognition?: new () => {
-                        lang: string;
-                        interimResults: boolean;
-                        onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
-                        onerror: () => void;
-                        onend: () => void;
-                        start: () => void;
-                      };
-                      webkitSpeechRecognition?: new () => {
-                        lang: string;
-                        interimResults: boolean;
-                        onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
-                        onerror: () => void;
-                        onend: () => void;
-                        start: () => void;
-                      };
-                    };
-                    const SR = win.SpeechRecognition || win.webkitSpeechRecognition;
-                    if (!SR) {
-                      showToast("Voice input not supported in this browser — use text input.", "error");
-                      return;
-                    }
-                    const rec = new SR();
-                    rec.lang = voiceLang;
-                    rec.interimResults = false;
-                    setListening(true);
-                    rec.onresult = (e) => {
-                      const transcript = e.results?.[0]?.[0]?.transcript || "";
-                      if (transcript) {
-                        setInput(transcript);
-                        showToast("Voice captured — review text before sending.", "ok");
-                      }
-                    };
-                    rec.onerror = () => setListening(false);
-                    rec.onend = () => setListening(false);
-                    rec.start();
-                  }}
+                  onClick={triggerVoiceInput}
                   title="Voice input (explicit click, shows transcript before sending)"
                   aria-label="Voice input"
                   className={`rounded-xl border px-3 py-2.5 transition ${
                     listening
                       ? "bg-red-600 border-red-600 text-white animate-pulse"
-                      : "bg-slate-50 border-slate-200 text-slate-600 hover:border-saffron-400"
+                      : "bg-white/80 dark:bg-white/5 border-stone-200 dark:border-white/15 text-stone-600 dark:text-stone-300 hover:border-brand-400"
                   }`}
                 >
                   <Mic className="w-4 h-4" />
@@ -769,6 +808,8 @@ export function GenieWorkspace() {
           <RestaurantExplorer
             token={token}
             user={user}
+            initialQuery={explorePreset.query}
+            initialDiet={explorePreset.diet}
             onCartUpdated={(c) => setCart(c)}
             onToast={showToast}
           />
@@ -794,13 +835,19 @@ export function GenieWorkspace() {
         {tab === "orders" && token && (
           <div className="space-y-4">
             {orders.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
-                <Truck className="w-10 h-10 text-slate-300 mx-auto mb-3" />
-                <h3 className="text-base font-semibold text-slate-800">No orders yet</h3>
-                <p className="text-xs text-slate-500 mt-1">
-                  Place an order through Genie Chat or the Cart Drawer to watch live SSE stage transitions.
-                </p>
-              </div>
+              <EmptyState
+                icon={<Truck className="w-8 h-8 text-brand-500" />}
+                title="No orders yet"
+                description="Place an order through Genie Chat or the Cart Drawer to watch live SSE stage transitions."
+                action={
+                  <button
+                    onClick={() => setTab("explore")}
+                    className="btn-gradient rounded-xl px-4 py-2 text-xs font-semibold text-white"
+                  >
+                    Explore Restaurants
+                  </button>
+                }
+              />
             ) : (
               orders.map((ord) => (
                 <OrderTrackerCard
@@ -826,6 +873,54 @@ export function GenieWorkspace() {
         )}
       </main>
 
+      {/* Mobile Frosted Bottom Navigation Bar */}
+      <nav
+        aria-label="Mobile Navigation"
+        className="lg:hidden fixed bottom-3 inset-x-3 z-30 glass-nav rounded-2xl px-2 py-1.5 flex items-center justify-around shadow-xl pb-safe"
+      >
+        <button
+          onClick={() => setTab("home")}
+          className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-semibold transition ${
+            tab === "home" ? "text-brand-600 dark:text-amber-400" : "text-stone-500 dark:text-stone-400"
+          }`}
+        >
+          <Home className="w-4 h-4" />
+          Home
+        </button>
+        <button
+          onClick={() => setTab("explore")}
+          className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-semibold transition ${
+            tab === "explore" ? "text-brand-600 dark:text-amber-400" : "text-stone-500 dark:text-stone-400"
+          }`}
+        >
+          <Compass className="w-4 h-4" />
+          Explore
+        </button>
+        <button
+          onClick={() => setTab("chat")}
+          className="-mt-5 flex flex-col items-center gap-0.5 px-4 py-2.5 rounded-2xl btn-gradient text-white shadow-lg shadow-brand-500/30 text-[10px] font-bold"
+        >
+          <Sparkles className="w-5 h-5" />
+          Genie
+        </button>
+        <button
+          onClick={() => setTab("orders")}
+          className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-semibold transition ${
+            tab === "orders" ? "text-brand-600 dark:text-amber-400" : "text-stone-500 dark:text-stone-400"
+          }`}
+        >
+          <Truck className="w-4 h-4" />
+          Orders
+        </button>
+        <button
+          onClick={() => setProfileOpen(true)}
+          className="flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[10px] font-semibold text-stone-500 dark:text-stone-400 hover:text-brand-600 dark:hover:text-amber-400 transition"
+        >
+          <User className="w-4 h-4" />
+          Profile
+        </button>
+      </nav>
+
       {/* Cart Drawer */}
       <CartDrawer
         open={cartOpen}
@@ -838,8 +933,8 @@ export function GenieWorkspace() {
 
       {/* Policy Profile Editor Modal */}
       {profileOpen && user && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-[2px]">
-          <div className="w-full max-w-md rounded-2xl bg-white shadow-2xl overflow-hidden">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/60 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-3xl glass-premium surface-readable shadow-2xl overflow-hidden">
             <div className="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Shield className="w-5 h-5 text-emerald-400" />

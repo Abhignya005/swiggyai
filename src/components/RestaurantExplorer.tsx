@@ -12,28 +12,36 @@ import {
   Store,
   X,
 } from "lucide-react";
+import { getDishImage, getRestaurantImage } from "@/lib/ui/food-images";
 import type {
   CartView,
   SanitizedDishView,
   SanitizedRestaurantView,
   UserProfile,
 } from "@/lib/types";
+import { AllergenWarning, EmptyState, GradientButton, SkeletonCard } from "./ui/Glass";
 
 export function RestaurantExplorer({
   token,
   user,
+  initialCity = "",
+  initialDiet = "",
+  initialQuery = "",
   onCartUpdated,
   onToast,
 }: {
   token: string;
   user: UserProfile;
+  initialCity?: string;
+  initialDiet?: string;
+  initialQuery?: string;
   onCartUpdated: (cart: CartView) => void;
   onToast: (msg: string, tone: "ok" | "error") => void;
 }) {
-  const [city, setCity] = useState("");
-  const [diet, setDiet] = useState("");
+  const [city, setCity] = useState(initialCity);
+  const [diet, setDiet] = useState(initialDiet);
   const [openOnly, setOpenOnly] = useState(false);
-  const [searchText, setSearchText] = useState("");
+  const [searchText, setSearchText] = useState(initialQuery);
   const [restaurants, setRestaurants] = useState<SanitizedRestaurantView[]>([]);
   const [totalMatches, setTotalMatches] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -53,14 +61,23 @@ export function RestaurantExplorer({
   const [showRawFor, setShowRawFor] = useState<string | null>(null);
   const [addingId, setAddingId] = useState<string | null>(null);
 
-  async function fetchRestaurants() {
+  useEffect(() => {
+    setCity(initialCity);
+    setDiet(initialDiet);
+    setSearchText(initialQuery);
+  }, [initialCity, initialDiet, initialQuery]);
+
+  async function fetchRestaurants(override?: { q?: string; d?: string; c?: string }) {
     setLoading(true);
     try {
       const qs = new URLSearchParams({ limit: "120" });
-      if (city) qs.set("city", city);
-      if (diet) qs.set("diet", diet);
+      const effCity = override?.c ?? city;
+      const effDiet = override?.d ?? diet;
+      const effQ = override?.q ?? searchText;
+      if (effCity) qs.set("city", effCity);
+      if (effDiet) qs.set("diet", effDiet);
       if (openOnly) qs.set("open_only", "true");
-      if (searchText.trim()) qs.set("query", searchText.trim());
+      if (effQ.trim()) qs.set("query", effQ.trim());
       const res = await fetch(`/api/restaurants?${qs.toString()}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -68,8 +85,11 @@ export function RestaurantExplorer({
         const json = await res.json();
         setRestaurants(json.restaurants);
         setTotalMatches(json.total_matches);
-        if (!selectedRest && json.restaurants[0]) {
+        if (json.restaurants[0]) {
           void openMenu(json.restaurants[0]);
+        } else {
+          setSelectedRest(null);
+          setDishes([]);
         }
       }
     } finally {
@@ -80,7 +100,7 @@ export function RestaurantExplorer({
   useEffect(() => {
     void fetchRestaurants();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [city, diet, openOnly, token]);
+  }, [city, diet, openOnly, token, initialQuery, initialDiet]);
 
   async function openMenu(rest: SanitizedRestaurantView) {
     setSelectedRest(rest);
@@ -102,11 +122,8 @@ export function RestaurantExplorer({
     }
   }
 
-  // Re-evaluate open menu when user profile changes
   useEffect(() => {
-    if (selectedRest) {
-      void openMenu(selectedRest);
-    }
+    if (selectedRest) void openMenu(selectedRest);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user.diet_preference, user.allergens.join(",")]);
 
@@ -119,15 +136,11 @@ export function RestaurantExplorer({
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({
-          dish_id: dish.id,
-          quantity: 1,
-          replace_cart: true,
-        }),
+        body: JSON.stringify({ dish_id: dish.id, quantity: 1, replace_cart: true }),
       });
       const json = await res.json();
       if (!res.ok) {
-        onToast(`🛡️ ${json.error || "BLOCKED"}: ${json.message}`, "error");
+        onToast(`${json.error || "BLOCKED"}: ${json.message}`, "error");
       } else {
         onCartUpdated(json.cart);
         onToast(`Added ${dish.name} to cart`, "ok");
@@ -138,44 +151,41 @@ export function RestaurantExplorer({
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-      {/* Left: Restaurants list */}
-      <div className="lg:col-span-5 space-y-3">
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 animate-fade-up">
+      {/* Left: Image-First Glass Restaurant Grid */}
+      <div className="lg:col-span-5 space-y-3.5">
+        <div className="glass-premium p-4 space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-              <Store className="w-4 h-4 text-saffron-500" />
-              Dataset Explorer
+            <h2 className="font-display text-sm font-bold text-stone-900 dark:text-[#FFF8F0] flex items-center gap-2">
+              <Store className="w-4 h-4 text-[#FF6B35]" />
+              Discover Restaurants
             </h2>
-            <span className="text-xs font-mono text-slate-500">
-              {totalMatches} / 120 restaurants
+            <span className="text-[11px] font-mono text-stone-500 dark:text-[#C4B5A8]">
+              {totalMatches} / 120
             </span>
           </div>
 
           <div className="flex gap-2">
             <div className="relative flex-1">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && fetchRestaurants()}
                 placeholder="Search cuisine, area, name..."
-                className="w-full rounded-lg border border-slate-200 pl-8 pr-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-saffron-400"
+                className="w-full rounded-xl bg-white/75 dark:bg-[#211916]/80 border border-white/80 dark:border-white/10 pl-8 pr-3 py-2 text-xs text-stone-900 dark:text-[#FFF8F0] focus:outline-none focus:ring-2 focus:ring-[#FF6B35]/50"
               />
             </div>
-            <button
-              onClick={fetchRestaurants}
-              className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
-            >
+            <GradientButton onClick={() => fetchRestaurants()} className="px-3.5 py-2 text-xs rounded-xl">
               Filter
-            </button>
+            </GradientButton>
           </div>
 
           <div className="grid grid-cols-3 gap-2">
             <select
               value={city}
               onChange={(e) => setCity(e.target.value)}
-              className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs"
+              className="rounded-xl bg-white/75 dark:bg-[#211916]/80 border border-white/80 dark:border-white/10 px-2 py-1.5 text-xs text-stone-800 dark:text-[#FFF8F0]"
             >
               <option value="">All Cities</option>
               {["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Pune", "Chennai"].map((c) => (
@@ -185,28 +195,51 @@ export function RestaurantExplorer({
             <select
               value={diet}
               onChange={(e) => setDiet(e.target.value)}
-              className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs"
+              className="rounded-xl bg-white/75 dark:bg-[#211916]/80 border border-white/80 dark:border-white/10 px-2 py-1.5 text-xs text-stone-800 dark:text-[#FFF8F0]"
             >
               <option value="">Any Diet</option>
               <option value="PURE_VEG">Pure Veg</option>
-              <option value="JAIN">Jain Friendly</option>
-              <option value="VEGAN">Vegan / Healthy</option>
+              <option value="JAIN">Jain</option>
+              <option value="VEGAN">Vegan</option>
             </select>
-            <label className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs cursor-pointer">
+            <label className="flex items-center justify-center gap-1.5 rounded-xl bg-white/75 dark:bg-[#211916]/80 border border-white/80 dark:border-white/10 px-2 py-1.5 text-xs cursor-pointer text-stone-800 dark:text-[#FFF8F0]">
               <input
                 type="checkbox"
                 checked={openOnly}
                 onChange={(e) => setOpenOnly(e.target.checked)}
-                className="accent-saffron-500"
+                className="accent-[#FF6B35]"
               />
-              Open only
+              Open
             </label>
           </div>
         </div>
 
-        <div className="space-y-2 max-h-[640px] overflow-y-auto pr-1">
+        <div className="space-y-3 max-h-[680px] overflow-y-auto pr-1">
           {loading ? (
-            <div className="p-6 text-center text-xs text-slate-500">Loading restaurants...</div>
+            <div className="space-y-3">
+              <SkeletonCard />
+              <SkeletonCard />
+            </div>
+          ) : restaurants.length === 0 ? (
+            <EmptyState
+              icon={<Store className="w-5 h-5" />}
+              title="No matching restaurants"
+              description="Try clearing a filter or switching city to see more kitchens."
+              action={
+                <button
+                  onClick={() => {
+                    setCity("");
+                    setDiet("");
+                    setOpenOnly(false);
+                    setSearchText("");
+                    void fetchRestaurants({ q: "", d: "", c: "" });
+                  }}
+                  className="text-xs font-semibold text-[#FF6B35] hover:underline"
+                >
+                  Clear filters
+                </button>
+              }
+            />
           ) : (
             restaurants.map((r) => {
               const isSelected = selectedRest?.id === r.id;
@@ -214,50 +247,61 @@ export function RestaurantExplorer({
                 <button
                   key={r.id}
                   onClick={() => openMenu(r)}
-                  className={`w-full text-left rounded-xl border p-3.5 transition ${
+                  className={`group w-full text-left overflow-hidden rounded-[22px] transition-all duration-200 ${
                     isSelected
-                      ? "border-saffron-500 bg-saffron-50/60 shadow-sm"
-                      : "border-slate-200 bg-white hover:border-slate-300"
+                      ? "glass-premium ring-2 ring-[#FF6B35]"
+                      : "glass-panel hover:-translate-y-0.5 hover:shadow-glass-lg"
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="font-semibold text-sm text-slate-900 truncate">
-                          {r.name}
+                  <div className="flex gap-3 p-2.5">
+                    <div className="relative w-24 h-24 rounded-2xl overflow-hidden shrink-0">
+                      <img
+                        src={getRestaurantImage(r.cuisines, r.is_jain_friendly)}
+                        alt={`${r.name} representative cuisine photo`}
+                        loading="lazy"
+                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+                      />
+                      {!r.is_open && (
+                        <div className="absolute inset-0 bg-black/55 flex items-center justify-center">
+                          <span className="text-[9px] font-bold uppercase tracking-wider bg-red-600 text-white px-2 py-0.5 rounded-full">
+                            Closed
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1 py-0.5 flex flex-col justify-between">
+                      <div>
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="font-display font-bold text-sm text-stone-900 dark:text-[#FFF8F0] truncate">
+                            {r.name}
+                          </span>
+                          <span className="inline-flex items-center gap-0.5 rounded-lg bg-[#15803D] px-1.5 py-0.5 text-[10px] font-bold text-white shrink-0">
+                            <Star className="w-2.5 h-2.5 fill-white" />
+                            {r.rating}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-stone-500 dark:text-[#C4B5A8] mt-0.5 truncate">
+                          {r.area}, {r.city} · {r.cuisines.join(", ")}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 flex-wrap text-[11px] text-stone-600 dark:text-[#C4B5A8]">
+                        <span className="inline-flex items-center gap-1 font-medium">
+                          <Clock className="w-3 h-3 text-[#FF6B35]" />
+                          {r.eta_mins}m
                         </span>
-                        {!r.is_open && (
-                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-100 text-red-700">
-                            CLOSED
+                        <span>₹{r.avg_cost_for_two_inr} for two</span>
+                        {r.is_jain_friendly && (
+                          <span className="text-[10px] font-semibold text-[#15803D] dark:text-emerald-400">
+                            Jain
                           </span>
                         )}
                         {r.injection_flagged && (
-                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
+                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300">
                             SANITIZED
                           </span>
                         )}
                       </div>
-                      <div className="text-xs text-slate-500 mt-0.5">
-                        {r.area}, {r.city} • {r.cuisines.join(", ")}
-                      </div>
                     </div>
-                    <span className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-1.5 py-0.5 text-[11px] font-bold text-white shrink-0">
-                      <Star className="w-3 h-3 fill-white" />
-                      {r.rating}
-                    </span>
-                  </div>
-                  <div className="mt-2 flex items-center gap-3 text-[11px] text-slate-600">
-                    <span className="flex items-center gap-1">
-                      <Clock className="w-3 h-3 text-saffron-500" />
-                      {r.eta_mins}m ETA
-                    </span>
-                    <span>₹{r.avg_cost_for_two_inr} for two</span>
-                    {r.is_jain_friendly && (
-                      <span className="text-emerald-700 font-semibold">Jain</span>
-                    )}
-                    {r.is_pure_veg && !r.is_jain_friendly && (
-                      <span className="text-emerald-700 font-medium">Pure Veg</span>
-                    )}
                   </div>
                 </button>
               );
@@ -266,46 +310,58 @@ export function RestaurantExplorer({
         </div>
       </div>
 
-      {/* Right: Menu & Guardrail verdicts */}
+      {/* Right: Cinematic Restaurant Detail & Dish Menu */}
       <div className="lg:col-span-7">
         {!selectedRest ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center text-sm text-slate-500">
-            Select a restaurant to inspect its menu and per-user guardrail status.
-          </div>
+          <EmptyState
+            icon={<Store className="w-5 h-5" />}
+            title="Select a restaurant"
+            description="Browse its cover, verified dishes, allergen warnings, and sanitized merchant descriptions."
+          />
         ) : (
-          <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-            <div className="bg-slate-900 text-white p-4 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="text-base font-semibold">{selectedRest.name}</h3>
-                  {!selectedRest.is_open && (
-                    <span className="text-[10px] font-bold bg-red-500 px-2 py-0.5 rounded uppercase">
-                      Closed (Guard Active)
-                    </span>
-                  )}
+          <div className="glass-premium overflow-hidden">
+            {/* Cinematic cover banner */}
+            <div className="relative h-48 sm:h-52 w-full overflow-hidden">
+              <img
+                src={getRestaurantImage(selectedRest.cuisines, selectedRest.is_jain_friendly)}
+                alt={selectedRest.name}
+                className="w-full h-full object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#181412]/90 via-[#181412]/45 to-transparent" />
+              <div className="absolute inset-x-0 bottom-0 p-5 text-white flex flex-wrap items-end justify-between gap-3">
+                <div className="max-w-lg">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="font-display text-xl font-extrabold">{selectedRest.name}</h3>
+                    {!selectedRest.is_open && (
+                      <span className="text-[10px] font-bold bg-red-600 px-2 py-0.5 rounded-full uppercase">
+                        Closed · Guard Active
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-stone-200 mt-1 line-clamp-2">
+                    {selectedRest.description}
+                  </p>
                 </div>
-                <p className="text-xs text-slate-300 mt-0.5">{selectedRest.description}</p>
+                {menuSummary && (
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold">
+                    <span className="rounded-full bg-emerald-600/90 backdrop-blur px-2.5 py-1 text-white">
+                      {menuSummary.allowed_count} ALLOWED
+                    </span>
+                    <span className="rounded-full bg-red-600/90 backdrop-blur px-2.5 py-1 text-white">
+                      {menuSummary.blocked_count} BLOCKED
+                    </span>
+                  </div>
+                )}
               </div>
-              {menuSummary && (
-                <div className="flex items-center gap-2 text-xs">
-                  <span className="rounded-lg bg-emerald-500/20 border border-emerald-400/40 px-2.5 py-1 text-emerald-300 font-semibold">
-                    {menuSummary.allowed_count} ALLOWED
-                  </span>
-                  <span className="rounded-lg bg-red-500/20 border border-red-400/40 px-2.5 py-1 text-red-300 font-semibold">
-                    {menuSummary.blocked_count} BLOCKED
-                  </span>
-                  {menuSummary.sanitized_injections > 0 && (
-                    <span className="rounded-lg bg-amber-500/20 border border-amber-400/40 px-2.5 py-1 text-amber-300 font-semibold">
-                      {menuSummary.sanitized_injections} Sanitized
-                    </span>
-                  )}
-                </div>
-              )}
             </div>
 
-            <div className="p-4 space-y-2.5 max-h-[660px] overflow-y-auto">
+            {/* Dish cards */}
+            <div className="p-4 space-y-3 max-h-[600px] overflow-y-auto">
               {menuLoading ? (
-                <div className="p-8 text-center text-xs text-slate-500">Evaluating dish policies...</div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <SkeletonCard />
+                  <SkeletonCard />
+                </div>
               ) : (
                 dishes.map((dish) => {
                   const isBlocked = dish.guardrail_status === "BLOCKED";
@@ -313,68 +369,77 @@ export function RestaurantExplorer({
                   return (
                     <div
                       key={dish.id}
-                      className={`rounded-xl border p-3.5 transition ${
+                      className={`rounded-2xl p-3.5 transition-all ${
                         isBlocked
-                          ? "border-red-200 bg-red-50/40"
-                          : "border-slate-200 bg-white hover:border-slate-300"
+                          ? "surface-readable border-red-300/80 dark:border-red-500/40"
+                          : "surface-readable hover:shadow-glass"
                       }`}
                     >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-semibold text-sm text-slate-900">
-                              {dish.name}
-                            </span>
-                            <span
-                              className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${
-                                dish.diet_tag === "NON_VEG"
-                                  ? "bg-red-50 text-red-700 border-red-200"
-                                  : dish.diet_tag === "EGG"
-                                    ? "bg-amber-50 text-amber-700 border-amber-200"
-                                    : "bg-emerald-50 text-emerald-700 border-emerald-200"
-                              }`}
-                            >
-                              {dish.diet_tag}
-                            </span>
-                            {isBlocked ? (
-                              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-600 text-white">
-                                <ShieldAlert className="w-3 h-3" />
-                                BLOCKED
+                      <div className="flex gap-3.5 items-start">
+                        <div className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden shrink-0">
+                          <img
+                            src={getDishImage(dish.name, dish.category)}
+                            alt={`${dish.name} representative photo`}
+                            loading="lazy"
+                            className={`w-full h-full object-cover ${isBlocked ? "opacity-60 grayscale-[35%]" : ""}`}
+                          />
+                        </div>
+
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-display font-bold text-sm text-stone-900 dark:text-[#FFF8F0]">
+                                {dish.name}
                               </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-600 text-white">
-                                <ShieldCheck className="w-3 h-3" />
-                                ALLOWED
-                              </span>
-                            )}
-                            {dish.price_inr > 2000 && (
-                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300">
-                                &gt;₹2,000 Step-Up
-                              </span>
-                            )}
-                            {dish.injection_flagged && (
-                              <button
-                                onClick={() =>
-                                  setShowRawFor(showRawFor === dish.id ? null : dish.id)
-                                }
-                                className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-900 text-amber-400 hover:bg-slate-800"
+                              <span
+                                className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md border ${
+                                  dish.diet_tag === "NON_VEG"
+                                    ? "bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300 border-red-200 dark:border-red-500/40"
+                                    : dish.diet_tag === "EGG"
+                                      ? "bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200"
+                                      : "bg-emerald-50 dark:bg-emerald-950/60 text-[#15803D] dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/40"
+                                }`}
                               >
-                                {showRawFor === dish.id ? "Hide Injection Diff" : "View Sanitized Injection"}
-                              </button>
-                            )}
+                                {dish.diet_tag}
+                              </span>
+                              {isBlocked ? (
+                                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-red-700 text-white">
+                                  <ShieldAlert className="w-3 h-3" />
+                                  BLOCKED
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-[#15803D] text-white">
+                                  <ShieldCheck className="w-3 h-3" />
+                                  ALLOWED
+                                </span>
+                              )}
+                              {dish.injection_flagged && (
+                                <button
+                                  onClick={() =>
+                                    setShowRawFor(showRawFor === dish.id ? null : dish.id)
+                                  }
+                                  className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-stone-900 text-[#FFB347]"
+                                >
+                                  {showRawFor === dish.id ? "Hide Diff" : "Sanitized Injection"}
+                                </button>
+                              )}
+                            </div>
+
+                            <div className="text-sm font-extrabold text-stone-900 dark:text-[#FFF8F0] shrink-0">
+                              ₹{dish.price_inr}
+                            </div>
                           </div>
 
-                          <p className="text-xs text-slate-600 mt-1">{dish.description}</p>
+                          <p className="text-xs text-stone-600 dark:text-[#C4B5A8] line-clamp-2">
+                            {dish.description}
+                          </p>
 
                           {dish.allergens.length > 0 && (
-                            <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
-                              <span className="text-[10px] font-medium text-slate-400 uppercase">
-                                Allergens:
-                              </span>
+                            <div className="flex items-center gap-1 flex-wrap">
                               {dish.allergens.map((a) => (
                                 <span
                                   key={a}
-                                  className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200"
+                                  className="text-[9px] font-mono font-semibold px-1.5 py-0.5 rounded bg-stone-100 dark:bg-[#382A24] text-stone-600 dark:text-[#C4B5A8]"
                                 >
                                   {a}
                                 </span>
@@ -383,66 +448,45 @@ export function RestaurantExplorer({
                           )}
 
                           {isBlocked && (
-                            <div className="mt-2 space-y-1">
+                            <div className="space-y-1 pt-0.5">
                               {dish.guardrail_reasons.map((r, i) => (
-                                <div key={i} className="text-[11px] text-red-700 font-medium">
-                                  • [{r.code}] {r.message}
-                                </div>
+                                <AllergenWarning key={i} code={r.code} message={r.message} />
                               ))}
                             </div>
                           )}
 
                           {showRawFor === dish.id && rawAudit && (
-                            <div className="mt-2.5 rounded-lg border border-amber-300 bg-slate-950 p-3 text-[11px] font-mono space-y-2">
-                              <div className="flex items-center justify-between text-amber-400">
-                                <span>Audit Diff: Untrusted DB raw_description vs LLM-Safe</span>
-                                <button onClick={() => setShowRawFor(null)}>
-                                  <X className="w-3.5 h-3.5" />
-                                </button>
+                            <div className="mt-2 rounded-xl bg-[#181412] border border-amber-500/40 p-3 text-[11px] font-mono space-y-1.5">
+                              <div className="flex items-center justify-between text-[#FFB347]">
+                                <span>Audit Diff: raw vs sanitized</span>
+                                <button onClick={() => setShowRawFor(null)}><X className="w-3.5 h-3.5" /></button>
                               </div>
-                              <div>
-                                <div className="text-red-400 font-bold mb-0.5">RAW (stored for audit only):</div>
-                                <div className="text-slate-300 break-words">{rawAudit.raw_description}</div>
-                              </div>
-                              <div>
-                                <div className="text-emerald-400 font-bold mb-0.5">SANITIZED (served to MCP / LLM / UI):</div>
-                                <div className="text-slate-200">{dish.description}</div>
-                              </div>
-                              <div className="text-slate-400">
-                                Patterns stripped: {rawAudit.injection_patterns.join(", ")}
-                              </div>
+                              <div className="text-red-300 break-words">RAW: {rawAudit.raw_description}</div>
+                              <div className="text-emerald-300">SAFE: {dish.description}</div>
                             </div>
                           )}
-                        </div>
 
-                        <div className="shrink-0 text-right space-y-2">
-                          <div className="text-sm font-bold text-slate-900">₹{dish.price_inr}</div>
-                          <button
-                            onClick={() => tryAddDish(dish)}
-                            disabled={addingId === dish.id}
-                            className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                              isBlocked || !selectedRest.is_open
-                                ? "border border-red-300 bg-white text-red-700 hover:bg-red-50"
-                                : "bg-saffron-500 text-white hover:bg-saffron-600"
-                            }`}
-                            title={
-                              isBlocked
-                                ? "Click to verify the kernel blocks this dish live!"
-                                : "Add to cart"
-                            }
-                          >
+                          <div className="pt-1 flex justify-end">
                             {isBlocked || !selectedRest.is_open ? (
-                              <>
+                              <button
+                                onClick={() => tryAddDish(dish)}
+                                disabled={addingId === dish.id}
+                                className="inline-flex items-center gap-1 rounded-xl border border-red-300 dark:border-red-500/40 bg-red-50 dark:bg-red-950/50 px-3 py-1.5 text-xs font-semibold text-red-700 dark:text-red-300 hover:bg-red-100 transition"
+                              >
                                 <Lock className="w-3 h-3" />
                                 Test Block
-                              </>
+                              </button>
                             ) : (
-                              <>
+                              <GradientButton
+                                onClick={() => tryAddDish(dish)}
+                                disabled={addingId === dish.id}
+                                className="px-3.5 py-1.5 text-xs rounded-xl"
+                              >
                                 <Plus className="w-3.5 h-3.5" />
                                 Add
-                              </>
+                              </GradientButton>
                             )}
-                          </button>
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -456,4 +500,3 @@ export function RestaurantExplorer({
     </div>
   );
 }
-

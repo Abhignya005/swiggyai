@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState } from "react";
 import {
-  AlertTriangle,
   Clock,
   CloudRain,
   KeyRound,
@@ -13,7 +12,9 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { getDishImage } from "@/lib/ui/food-images";
 import type { CartView, OrderRecord } from "@/lib/types";
+import { AllergenWarning, GradientButton } from "./ui/Glass";
 
 export function CartDrawer({
   open,
@@ -46,13 +47,12 @@ export function CartDrawer({
       return;
     }
     const tick = () => {
-      const left = Math.max(
-        0,
-        Math.floor(
-          (new Date(cart.active_lease!.expires_at).getTime() - Date.now()) / 1000
+      setLeaseSecondsLeft(
+        Math.max(
+          0,
+          Math.floor((new Date(cart.active_lease!.expires_at).getTime() - Date.now()) / 1000)
         )
       );
-      setLeaseSecondsLeft(left);
     };
     tick();
     const id = setInterval(tick, 1000);
@@ -67,10 +67,7 @@ export function CartDrawer({
     try {
       const res = await fetch("/api/cart", {
         method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ dish_id: dishId, quantity: nextQty }),
       });
       const json = await res.json();
@@ -108,9 +105,7 @@ export function CartDrawer({
       if (!res.ok) {
         setError(json.message || json.error || "Could not mint checkout lease.");
       } else {
-        const cartRes = await fetch("/api/cart", {
-          headers: { Authorization: `Bearer ${token}` },
-        });
+        const cartRes = await fetch("/api/cart", { headers: { Authorization: `Bearer ${token}` } });
         if (cartRes.ok) onCartUpdated(await cartRes.json());
       }
     } finally {
@@ -125,15 +120,10 @@ export function CartDrawer({
     try {
       const res = await fetch("/api/orders", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({
           confirmation_id: cart.active_lease.confirmation_id,
-          confirm_high_value: cart.active_lease.requires_high_value_confirm
-            ? hvChecked
-            : false,
+          confirm_high_value: cart.active_lease.requires_high_value_confirm ? hvChecked : false,
           step_up_ack: hvChecked ? "User checked step-up approval box" : undefined,
         }),
       });
@@ -141,9 +131,7 @@ export function CartDrawer({
       if (!res.ok) {
         setError(json.message || json.error || "Order rejected by kernel.");
       } else {
-        const cartRes = await fetch("/api/cart", {
-          headers: { Authorization: `Bearer ${token}` },
-        });
+        const cartRes = await fetch("/api/cart", { headers: { Authorization: `Bearer ${token}` } });
         if (cartRes.ok) onCartUpdated(await cartRes.json());
         onOrderPlaced(json.order);
         onClose();
@@ -157,22 +145,27 @@ export function CartDrawer({
   const requiresHv = Boolean(cart?.pricing.requires_high_value_confirm);
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/40 backdrop-blur-[2px]">
-      <div className="flex h-full w-full max-w-md flex-col bg-white shadow-2xl">
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/45 backdrop-blur-sm">
+      <div className="flex h-full w-full sm:max-w-md flex-col surface-readable sm:rounded-l-[28px] shadow-2xl animate-fade-up">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 bg-slate-900 text-white">
+        <div className="flex items-center justify-between border-b border-stone-200/70 dark:border-white/10 px-5 py-4">
           <div className="flex items-center gap-2.5">
-            <ShoppingBag className="w-5 h-5 text-saffron-400" />
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#FF6B35] to-[#FF9F1C] flex items-center justify-center text-white shadow-glow">
+              <ShoppingBag className="w-4 h-4" />
+            </div>
             <div>
-              <h2 className="text-sm font-semibold">Live Cart & Checkout Lease</h2>
-              <p className="text-[11px] text-slate-400">
-                {cart?.restaurant ? cart.restaurant.name : "Zero-trust cart kernel"}
+              <h2 className="font-display text-sm font-bold text-stone-900 dark:text-[#FFF8F0]">
+                Your Cart & Checkout
+              </h2>
+              <p className="text-[11px] text-stone-500 dark:text-[#C4B5A8]">
+                {cart?.restaurant ? cart.restaurant.name : "Protected by zero-trust lease"}
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
+            aria-label="Close cart"
+            className="h-9 w-9 rounded-xl hover:bg-stone-100 dark:hover:bg-white/10 flex items-center justify-center text-stone-600 dark:text-[#C4B5A8]"
           >
             <X className="w-5 h-5" />
           </button>
@@ -181,38 +174,38 @@ export function CartDrawer({
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
           {!cart || cart.items.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 p-8 text-center">
-              <ShoppingBag className="w-8 h-8 mx-auto text-slate-300 mb-2" />
-              <p className="text-sm font-medium text-slate-700">Your cart is empty</p>
-              <p className="text-xs text-slate-500 mt-1">
-                Add dishes via Genie Chat or Explore tab. Blocked allergens and non-Jain items are stopped in code.
+            <div className="rounded-2xl border border-dashed border-stone-300 dark:border-white/15 p-8 text-center">
+              <ShoppingBag className="w-9 h-9 mx-auto text-stone-300 dark:text-stone-600 mb-2" />
+              <p className="font-display text-sm font-bold text-stone-700 dark:text-[#FFF8F0]">
+                Your cart is empty
+              </p>
+              <p className="text-xs text-stone-500 dark:text-[#C4B5A8] mt-1">
+                Ask Genie or browse restaurants to add verified safe dishes.
               </p>
             </div>
           ) : (
             <>
-              {/* Restaurant & ETA pill */}
               {cart.restaurant && cart.eta && (
-                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 flex items-center justify-between text-xs">
+                <div className="rounded-2xl bg-[#FFF1E6]/80 dark:bg-[#2D201B] border border-[#FFD6BA] dark:border-white/10 p-3 flex items-center justify-between text-xs">
                   <div>
-                    <div className="font-semibold text-slate-900">{cart.restaurant.name}</div>
-                    <div className="text-slate-500 flex items-center gap-2 mt-0.5">
-                      <span className="inline-flex items-center gap-1">
-                        <Clock className="w-3 h-3 text-saffron-500" />
-                        {cart.eta.total_eta_mins}m total
+                    <div className="font-bold text-stone-900 dark:text-[#FFF8F0]">
+                      {cart.restaurant.name}
+                    </div>
+                    <div className="text-stone-600 dark:text-[#C4B5A8] flex items-center gap-2 mt-0.5">
+                      <span className="inline-flex items-center gap-1 font-medium">
+                        <Clock className="w-3 h-3 text-[#FF6B35]" />
+                        {cart.eta.total_eta_mins}m
                       </span>
                       <span>
                         ({cart.eta.prep_mins}m prep + {cart.eta.travel_mins}m travel
-                        {cart.eta.weather_buffer_mins > 0
-                          ? ` + ${cart.eta.weather_buffer_mins}m rain`
-                          : ""}
-                        )
+                        {cart.eta.weather_buffer_mins > 0 ? ` + ${cart.eta.weather_buffer_mins}m rain` : ""})
                       </span>
                     </div>
                   </div>
                   <button
                     onClick={handleClear}
                     disabled={busy}
-                    className="text-red-600 hover:bg-red-50 p-1.5 rounded-lg"
+                    className="text-red-700 dark:text-red-400 hover:bg-red-100/70 p-2 rounded-xl"
                     title="Clear cart"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -220,40 +213,45 @@ export function CartDrawer({
                 </div>
               )}
 
-              {/* Items */}
-              <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
+              {/* Dish Thumbnails & Steppers */}
+              <div className="space-y-2.5">
                 {cart.items.map((item) => (
-                  <div key={item.dish_id} className="flex items-center justify-between gap-3 p-3.5">
-                    <div className="min-w-0">
-                      <div className="text-sm font-medium text-slate-900 truncate">
+                  <div
+                    key={item.dish_id}
+                    className="flex items-center gap-3 rounded-2xl bg-white dark:bg-[#2D201B]/80 border border-stone-200/80 dark:border-white/10 p-2.5"
+                  >
+                    <img
+                      src={getDishImage(item.name)}
+                      alt={item.name}
+                      className="w-14 h-14 rounded-xl object-cover shrink-0"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-bold text-stone-900 dark:text-[#FFF8F0] truncate">
                         {item.name}
                       </div>
-                      <div className="flex items-center gap-1.5 mt-0.5">
-                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          {item.diet_tag}
-                        </span>
-                        <span className="text-xs text-slate-500">₹{item.unit_price_inr} each</span>
+                      <div className="text-[10px] text-[#15803D] dark:text-emerald-400 font-semibold mt-0.5">
+                        {item.diet_tag} · ₹{item.unit_price_inr}
                       </div>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <div className="flex items-center rounded-lg border border-slate-200 bg-slate-50">
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex items-center rounded-xl border border-stone-200 dark:border-white/15 bg-stone-50 dark:bg-[#181412]">
                         <button
                           onClick={() => updateQty(item.dish_id, item.quantity - 1)}
                           disabled={busy}
-                          className="p-1.5 text-slate-600 hover:text-slate-900"
+                          className="p-1.5 text-stone-600 dark:text-[#FFF8F0]"
                         >
-                          <Minus className="w-3.5 h-3.5" />
+                          <Minus className="w-3 h-3" />
                         </button>
-                        <span className="px-2 text-xs font-semibold">{item.quantity}</span>
+                        <span className="px-2 text-xs font-bold">{item.quantity}</span>
                         <button
                           onClick={() => updateQty(item.dish_id, item.quantity + 1)}
                           disabled={busy}
-                          className="p-1.5 text-slate-600 hover:text-slate-900"
+                          className="p-1.5 text-stone-600 dark:text-[#FFF8F0]"
                         >
-                          <Plus className="w-3.5 h-3.5" />
+                          <Plus className="w-3 h-3" />
                         </button>
                       </div>
-                      <div className="w-14 text-right text-sm font-semibold text-slate-900">
+                      <div className="w-12 text-right text-xs font-extrabold">
                         ₹{item.line_total_inr}
                       </div>
                     </div>
@@ -262,34 +260,17 @@ export function CartDrawer({
               </div>
 
               {/* Warnings */}
-              {cart.policy_warnings.length > 0 && (
-                <div className="space-y-2">
-                  {cart.policy_warnings.map((w, i) => (
-                    <div
-                      key={i}
-                      className={`rounded-xl p-3 text-xs flex items-start gap-2 border ${
-                        w.severity === "BLOCK"
-                          ? "bg-red-50 border-red-200 text-red-800"
-                          : "bg-amber-50 border-amber-200 text-amber-800"
-                      }`}
-                    >
-                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                      <div>
-                        <span className="font-mono text-[10px] font-bold">{w.code}</span>
-                        <div>{w.message}</div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
+              {cart.policy_warnings.map((w, i) => (
+                <AllergenWarning key={i} code={w.code} message={w.message} />
+              ))}
 
-              {/* Bill breakdown */}
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2 text-xs">
-                <div className="flex justify-between text-slate-600">
+              {/* Calm high-opacity bill summary */}
+              <div className="rounded-2xl bg-stone-50 dark:bg-[#211916] border border-stone-200 dark:border-white/10 p-4 space-y-2 text-xs">
+                <div className="flex justify-between text-stone-600 dark:text-[#C4B5A8]">
                   <span>Item Subtotal</span>
                   <span>₹{cart.pricing.subtotal_inr}</span>
                 </div>
-                <div className="flex justify-between text-slate-600">
+                <div className="flex justify-between text-stone-600 dark:text-[#C4B5A8]">
                   <span className="flex items-center gap-1">
                     Delivery Fee
                     {cart.eta && cart.eta.weather_buffer_mins > 0 && (
@@ -297,16 +278,14 @@ export function CartDrawer({
                     )}
                   </span>
                   <span>
-                    {cart.pricing.delivery_fee_inr === 0
-                      ? "FREE"
-                      : `₹${cart.pricing.delivery_fee_inr}`}
+                    {cart.pricing.delivery_fee_inr === 0 ? "FREE" : `₹${cart.pricing.delivery_fee_inr}`}
                   </span>
                 </div>
-                <div className="flex justify-between text-slate-600">
+                <div className="flex justify-between text-stone-600 dark:text-[#C4B5A8]">
                   <span>GST (5%)</span>
                   <span>₹{cart.pricing.taxes_inr}</span>
                 </div>
-                <div className="flex justify-between border-t border-slate-200 pt-2 text-sm font-bold text-slate-900">
+                <div className="flex justify-between border-t border-stone-200 dark:border-white/10 pt-2.5 text-sm font-extrabold text-stone-900 dark:text-[#FFF8F0]">
                   <span>Total Payable</span>
                   <span>₹{cart.pricing.total_inr}</span>
                 </div>
@@ -314,12 +293,12 @@ export function CartDrawer({
 
               {/* SHA-256 Cart Hash */}
               {cart.cart_hash && (
-                <div className="rounded-xl bg-slate-900 p-3 text-slate-200 space-y-1.5">
+                <div className="rounded-2xl bg-[#181412] p-3 text-stone-200 space-y-1 border border-white/10">
                   <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-emerald-400 font-semibold">
                     <ShieldCheck className="w-3.5 h-3.5" />
-                    Deterministic SHA-256 cart_hash
+                    SHA-256 cart_hash
                   </div>
-                  <div className="font-mono text-[11px] break-all text-slate-300">
+                  <div className="font-mono text-[10px] break-all text-stone-300">
                     {cart.cart_hash}
                   </div>
                 </div>
@@ -327,81 +306,72 @@ export function CartDrawer({
 
               {/* Active Lease */}
               {lease && (
-                <div className="rounded-xl border border-emerald-300 bg-emerald-50 p-3.5 space-y-2">
-                  <div className="flex items-center justify-between text-xs font-semibold text-emerald-900">
+                <div className="rounded-2xl border border-emerald-400/60 bg-emerald-50 dark:bg-emerald-950/40 p-3.5 space-y-1.5">
+                  <div className="flex items-center justify-between text-xs font-bold text-emerald-900 dark:text-emerald-300">
                     <span className="flex items-center gap-1.5">
-                      <KeyRound className="w-4 h-4 text-emerald-600" />
-                      Active Checkout Lease
+                      <KeyRound className="w-4 h-4" />
+                      Single-Use Lease Active
                     </span>
-                    <span className="font-mono text-[11px] bg-white px-2 py-0.5 rounded border border-emerald-200">
-                      TTL {leaseSecondsLeft}s
+                    <span className="font-mono text-[10px] bg-white dark:bg-[#181412] px-2 py-0.5 rounded-full">
+                      {leaseSecondsLeft}s
                     </span>
                   </div>
-                  <div className="font-mono text-[11px] text-emerald-800 break-all">
+                  <div className="font-mono text-[10px] text-emerald-800 dark:text-emerald-200 break-all">
                     {lease.confirmation_id}
                   </div>
-                  <p className="text-[11px] text-emerald-700">
-                    Single-use lease bound to this exact cart hash. Modifying any item immediately invalidates it.
-                  </p>
                 </div>
               )}
 
-              {/* >₹2,000 Step-Up Checkbox */}
               {lease && requiresHv && (
-                <label className="flex items-start gap-2.5 rounded-xl border-2 border-amber-400 bg-amber-50 p-3.5 text-xs text-amber-950 cursor-pointer">
+                <label className="flex items-start gap-2.5 rounded-2xl border-2 border-amber-400 bg-amber-50 dark:bg-amber-950/40 p-3.5 text-xs text-amber-950 dark:text-amber-200 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={hvChecked}
                     onChange={(e) => setHvChecked(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 rounded border-amber-500 accent-amber-600"
+                    className="mt-0.5 h-4 w-4 accent-amber-600"
                   />
                   <span>
-                    <strong>High-Value Step-Up Approval Required:</strong> Total{" "}
-                    <strong>₹{cart.pricing.total_inr}</strong> exceeds ₹2,000. I explicitly authorize this order (`confirm_high_value=true`).
+                    <strong>High-Value Step-Up:</strong> Total <strong>₹{cart.pricing.total_inr}</strong> exceeds ₹2,000. I explicitly authorize this sandbox order.
                   </span>
                 </label>
               )}
 
-              {error && (
-                <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-                  {error}
-                </div>
-              )}
+              {error && <AllergenWarning message={error} />}
             </>
           )}
         </div>
 
-        {/* Footer Actions */}
+        {/* Sticky Checkout Actions */}
         {cart && cart.items.length > 0 && (
-          <div className="border-t border-slate-200 p-4 space-y-2 bg-slate-50">
+          <div className="border-t border-stone-200/70 dark:border-white/10 p-4 pb-safe space-y-2">
             {!lease ? (
               <button
                 onClick={handlePreview}
                 disabled={busy}
-                className="w-full rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white hover:bg-slate-800 transition disabled:opacity-50"
+                className="w-full rounded-2xl bg-stone-900 dark:bg-[#FFF8F0] dark:text-[#181412] px-4 py-3.5 text-sm font-bold text-white hover:opacity-95 transition disabled:opacity-50"
               >
-                {busy ? "Minting Lease..." : "Preview Order & Mint confirmation_id"}
+                {busy ? "Minting Lease..." : "Review & Mint confirmation_id"}
               </button>
             ) : (
               <div className="flex gap-2">
                 <button
                   onClick={handlePreview}
                   disabled={busy}
-                  className="rounded-xl border border-slate-300 bg-white px-3 py-3 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                  className="rounded-2xl border border-stone-300 dark:border-white/20 px-3.5 py-3 text-xs font-semibold"
                 >
                   Re-Mint
                 </button>
-                <button
+                <GradientButton
                   onClick={handlePlaceOrder}
                   disabled={busy || (requiresHv && !hvChecked)}
-                  className="flex-1 rounded-xl bg-saffron-500 px-4 py-3 text-sm font-semibold text-white hover:bg-saffron-600 transition disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
+                  className="flex-1 py-3 text-sm"
                 >
                   {busy
-                    ? "Placing Order..."
+                    ? "Placing..."
                     : requiresHv && !hvChecked
-                      ? "Check Step-Up Box Above"
-                      : `Place Order • ₹${cart.pricing.total_inr}`}
-                </button>
+                      ? "Check Step-Up Box"
+                      : `Confirm Order · ₹${cart.pricing.total_inr}`}
+                </GradientButton>
               </div>
             )}
           </div>
@@ -410,4 +380,3 @@ export function CartDrawer({
     </div>
   );
 }
-

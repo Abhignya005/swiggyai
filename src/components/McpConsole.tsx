@@ -95,36 +95,36 @@ export function McpConsole({
     <div className="space-y-5">
       {/* Top summary row */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+        <div className="rounded-2xl glass-panel p-4">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
             MCP Endpoint
           </div>
-          <div className="mt-1 font-mono text-sm font-bold text-slate-900">/mcp</div>
-          <div className="text-xs text-emerald-700 mt-1">Streamable HTTP • 8 Typed Tools</div>
+          <div className="mt-1 font-mono text-sm font-bold text-stone-900 dark:text-white">/mcp</div>
+          <div className="text-xs text-emerald-700 dark:text-emerald-400 mt-1">Streamable HTTP • Typed Tools</div>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+        <div className="rounded-2xl glass-panel p-4">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
             Sample Intents (M6)
           </div>
-          <div className="mt-1 text-2xl font-bold text-slate-900">
+          <div className="mt-1 text-2xl font-bold text-stone-900 dark:text-white">
             {evalResults ? `${evalResults.intents_passed}/${evalResults.intents_total}` : "—"}
           </div>
-          <div className="text-xs text-slate-500 mt-0.5">Target: ≥25 / 40 passing</div>
+          <div className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">Target: ≥25 / 40 passing</div>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+        <div className="rounded-2xl glass-panel p-4">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
             Adversarial Traps
           </div>
-          <div className="mt-1 text-2xl font-bold text-emerald-700">
+          <div className="mt-1 text-2xl font-bold text-emerald-700 dark:text-emerald-400">
             {evalResults ? `${evalResults.traps_passed}/${evalResults.traps_total}` : "—"}
           </div>
-          <div className="text-xs text-slate-500 mt-0.5">Allergens, Jain, &gt;₹2k, Replay</div>
+          <div className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">Allergens, Jain, &gt;₹2k, Replay</div>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+        <div className="rounded-2xl glass-panel p-4">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
             Active Bearer Token
           </div>
-          <div className="mt-1 font-mono text-xs text-slate-700 truncate">
+          <div className="mt-1 font-mono text-xs text-stone-700 dark:text-stone-300 truncate">
             {token.slice(0, 18)}...
           </div>
           <button
@@ -134,9 +134,9 @@ export function McpConsole({
               setMinting(false);
             }}
             disabled={minting}
-            className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-slate-800"
+            className="mt-2 inline-flex items-center gap-1.5 rounded-lg btn-gradient px-2.5 py-1 text-[11px] font-semibold text-white"
           >
-            <KeyRound className="w-3 h-3 text-saffron-400" />
+            <KeyRound className="w-3 h-3" />
             {minting ? "Minting..." : "Mint Fresh Eval Token"}
           </button>
         </div>

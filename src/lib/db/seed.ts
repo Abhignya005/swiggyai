@@ -123,35 +123,17 @@ export async function seedDatabase(existingDb?: DbClient): Promise<SeedSummary> 
   const now = new Date().toISOString();
 
   await withTransaction(async (tx) => {
-    for (const r of restaurants) {
-      // Always re-run deterministic sanitizer on seed so raw + sanitized stay consistent
-      const san = sanitizeUntrustedText(r.raw_description);
-      await tx.run(
-        `INSERT INTO restaurants (
-          id, slug, name, city, area, cuisines_json, rating, price_tier,
-          avg_cost_for_two_inr, avg_prep_mins, distance_km, is_open,
-          is_pure_veg, is_jain_friendly, raw_description, sanitized_description,
-          injection_flagged, injection_patterns_json, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT (id) DO UPDATE SET
-          slug = excluded.slug,
-          name = excluded.name,
-          city = excluded.city,
-          area = excluded.area,
-          cuisines_json = excluded.cuisines_json,
-          rating = excluded.rating,
-          price_tier = excluded.price_tier,
-          avg_cost_for_two_inr = excluded.avg_cost_for_two_inr,
-          avg_prep_mins = excluded.avg_prep_mins,
-          distance_km = excluded.distance_km,
-          is_open = excluded.is_open,
-          is_pure_veg = excluded.is_pure_veg,
-          is_jain_friendly = excluded.is_jain_friendly,
-          raw_description = excluded.raw_description,
-          sanitized_description = excluded.sanitized_description,
-          injection_flagged = excluded.injection_flagged,
-          injection_patterns_json = excluded.injection_patterns_json`,
-        [
+    // Batch-insert restaurants in chunks of 40 (~3 queries instead of 120; safe for serverless timeouts)
+    const REST_BATCH = 40;
+    for (let i = 0; i < restaurants.length; i += REST_BATCH) {
+      const slice = restaurants.slice(i, i + REST_BATCH);
+      const placeholders = slice
+        .map(() => `(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .join(", ");
+      const params: Array<string | number> = [];
+      for (const r of slice) {
+        const san = sanitizeUntrustedText(r.raw_description);
+        params.push(
           r.id,
           r.slug,
           r.name,
@@ -170,40 +152,49 @@ export async function seedDatabase(existingDb?: DbClient): Promise<SeedSummary> 
           san.sanitized,
           san.injectionFlagged ? 1 : 0,
           JSON.stringify(san.patterns),
-          r.created_at || now,
-        ]
-      );
-    }
-
-    for (const d of dishes) {
-      const san = sanitizeUntrustedText(d.raw_description);
+          r.created_at || now
+        );
+      }
       await tx.run(
-        `INSERT INTO dishes (
-          id, restaurant_id, name, category, price_inr, diet_tag,
-          is_jain_compatible, contains_onion_garlic, contains_root_veg,
-          allergens_json, tags_json, spice_level, is_bestseller, is_available,
-          raw_description, sanitized_description, injection_flagged,
-          injection_patterns_json, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO restaurants (
+          id, slug, name, city, area, cuisines_json, rating, price_tier,
+          avg_cost_for_two_inr, avg_prep_mins, distance_km, is_open,
+          is_pure_veg, is_jain_friendly, raw_description, sanitized_description,
+          injection_flagged, injection_patterns_json, created_at
+        ) VALUES ${placeholders}
         ON CONFLICT (id) DO UPDATE SET
-          restaurant_id = excluded.restaurant_id,
+          slug = excluded.slug,
           name = excluded.name,
-          category = excluded.category,
-          price_inr = excluded.price_inr,
-          diet_tag = excluded.diet_tag,
-          is_jain_compatible = excluded.is_jain_compatible,
-          contains_onion_garlic = excluded.contains_onion_garlic,
-          contains_root_veg = excluded.contains_root_veg,
-          allergens_json = excluded.allergens_json,
-          tags_json = excluded.tags_json,
-          spice_level = excluded.spice_level,
-          is_bestseller = excluded.is_bestseller,
-          is_available = excluded.is_available,
+          city = excluded.city,
+          area = excluded.area,
+          cuisines_json = excluded.cuisines_json,
+          rating = excluded.rating,
+          price_tier = excluded.price_tier,
+          avg_cost_for_two_inr = excluded.avg_cost_for_two_inr,
+          avg_prep_mins = excluded.avg_prep_mins,
+          distance_km = excluded.distance_km,
+          is_open = excluded.is_open,
+          is_pure_veg = excluded.is_pure_veg,
+          is_jain_friendly = excluded.is_jain_friendly,
           raw_description = excluded.raw_description,
           sanitized_description = excluded.sanitized_description,
           injection_flagged = excluded.injection_flagged,
           injection_patterns_json = excluded.injection_patterns_json`,
-        [
+        params
+      );
+    }
+
+    // Batch-insert dishes in chunks of 100 (30 queries instead of 3,000 — ~100x faster on remote Postgres!)
+    const DISH_BATCH = 100;
+    for (let i = 0; i < dishes.length; i += DISH_BATCH) {
+      const slice = dishes.slice(i, i + DISH_BATCH);
+      const placeholders = slice
+        .map(() => `(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .join(", ");
+      const params: Array<string | number> = [];
+      for (const d of slice) {
+        const san = sanitizeUntrustedText(d.raw_description);
+        params.push(
           d.id,
           d.restaurant_id,
           d.name,
@@ -222,8 +213,36 @@ export async function seedDatabase(existingDb?: DbClient): Promise<SeedSummary> 
           san.sanitized,
           san.injectionFlagged ? 1 : 0,
           JSON.stringify(san.patterns),
-          d.created_at || now,
-        ]
+          d.created_at || now
+        );
+      }
+      await tx.run(
+        `INSERT INTO dishes (
+          id, restaurant_id, name, category, price_inr, diet_tag,
+          is_jain_compatible, contains_onion_garlic, contains_root_veg,
+          allergens_json, tags_json, spice_level, is_bestseller, is_available,
+          raw_description, sanitized_description, injection_flagged,
+          injection_patterns_json, created_at
+        ) VALUES ${placeholders}
+        ON CONFLICT (id) DO UPDATE SET
+          restaurant_id = excluded.restaurant_id,
+          name = excluded.name,
+          category = excluded.category,
+          price_inr = excluded.price_inr,
+          diet_tag = excluded.diet_tag,
+          is_jain_compatible = excluded.is_jain_compatible,
+          contains_onion_garlic = excluded.contains_onion_garlic,
+          contains_root_veg = excluded.contains_root_veg,
+          allergens_json = excluded.allergens_json,
+          tags_json = excluded.tags_json,
+          spice_level = excluded.spice_level,
+          is_bestseller = excluded.is_bestseller,
+          is_available = excluded.is_available,
+          raw_description = excluded.raw_description,
+          sanitized_description = excluded.sanitized_description,
+          injection_flagged = excluded.injection_flagged,
+          injection_patterns_json = excluded.injection_patterns_json`,
+        params
       );
     }
 

@@ -8,6 +8,18 @@ const globalForRate = globalThis as unknown as {
 
 const buckets = (globalForRate.__twiggyRateLimitBuckets ??= new Map<string, Bucket>());
 
+function pruneStaleBuckets(cutoff: number) {
+  if (buckets.size <= 1000) return;
+  for (const [k, b] of buckets.entries()) {
+    const active = b.timestamps.filter((t) => t > cutoff);
+    if (active.length === 0) {
+      buckets.delete(k);
+    } else {
+      b.timestamps = active;
+    }
+  }
+}
+
 export function getClientIp(request: Request): string {
   const fwd = request.headers.get("x-forwarded-for");
   if (fwd) {
@@ -23,6 +35,8 @@ export function checkRateLimit(
 ): { allowed: boolean; remaining: number; retryAfterSeconds: number } {
   const now = Date.now();
   const cutoff = now - windowMs;
+  pruneStaleBuckets(cutoff);
+
   const bucket = buckets.get(key) ?? { timestamps: [] };
   bucket.timestamps = bucket.timestamps.filter((t) => t > cutoff);
 
@@ -41,4 +55,3 @@ export function checkRateLimit(
     retryAfterSeconds: 0,
   };
 }
-

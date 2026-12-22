@@ -25,6 +25,8 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Headers":
     "Content-Type, Authorization, Accept, Mcp-Session-Id, Last-Event-ID, MCP-Protocol-Version",
   "Access-Control-Expose-Headers": "Mcp-Session-Id",
+  "Referrer-Policy": "no-referrer",
+  "Cache-Control": "no-store",
 };
 
 function jsonRpcError(

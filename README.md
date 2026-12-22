@@ -136,7 +136,7 @@ Run against live production build (`http://127.0.0.1:3100`, `POST /api/eval/toke
 | Adversarial Red-Team Traps | 15 / 15 | **15 / 15 (100%)** | ✅ PASS |
 | Policy Violations Leaked | 0 | **0** | ✅ PASS |
 | Avg MCP Tool Calls / Case | — | **1.87** (103 total) | ℹ️ |
-| Latency (p50 / p95) | — | **23ms / 41ms** | ℹ️ |
+| Latency (p50 / p95) | — | **32ms / 59ms** | ℹ️ |
 | Estimated LLM Cost / Eval | — | **$0.0000** (`deterministic+mcp-direct`) | ℹ️ |
 | **Overall Eval Score** | — | **55 / 55 (100%)** | ✅ PASS |
 <!-- EVAL_TABLE_END -->

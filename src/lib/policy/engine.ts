@@ -179,7 +179,7 @@ export function evaluateDishGuardrails(
         message: "Blocked by VEGAN policy: contains dairy or egg allergens.",
       });
     }
-    if (textCorpus.includes("honey")) {
+    if (/\bhoney\b(?!\s*[-\s]?free\b)/i.test(textCorpus)) {
       reasons.push({
         code: "VEGAN_HONEY_VIOLATION",
         severity: "BLOCK",
@@ -222,13 +222,19 @@ export function evaluateDishGuardrails(
     }
   }
 
-  // 2. Allergen hard-block firewall (tag check + keyword defense-in-depth)
+  // 2. Allergen hard-block firewall (tag check + negation-aware keyword defense-in-depth)
+  // Strip negated claims (e.g. "peanut-free", "no dairy") ONLY for keyword scanning;
+  // explicit structured allergen tags ALWAYS hard-block regardless of description text.
+  const positiveTextCorpus = textCorpus
+    .replace(/\b(?:no|without|zero|free\s+of)[-\s]+[a-z]+\b/gi, " ")
+    .replace(/\b[a-z]+[-\s]?free\b/gi, " ");
+
   const userAllergens = Array.from(new Set(user.allergens || []));
   for (const allergen of userAllergens) {
     const tagMatch = dish.allergens.includes(allergen);
     const keywordMatch = !tagMatch
       ? ALLERGEN_KEYWORDS[allergen]?.find((kw) =>
-          new RegExp(`\\b${kw}s?\\b`, "i").test(textCorpus)
+          new RegExp(`\\b${kw}s?\\b`, "i").test(positiveTextCorpus)
         )
       : undefined;
 

@@ -91,6 +91,58 @@ async function run() {
   assert.equal(keywordPeanutDish.status, "BLOCKED");
   assert.ok(keywordPeanutDish.reasons.some((r) => r.code === "ALLERGEN_BLOCK_PEANUTS"));
 
+  // Negation-aware allergen regression checks:
+  // Genuine gluten-free dish with empty allergen tag -> ALLOWED (no false positive!)
+  const genuineGf = evaluateDishGuardrails(
+    { diet_preference: "ANY", allergens: ["GLUTEN"] },
+    {
+      name: "Steamed Idli",
+      diet_tag: "VEGAN",
+      is_jain_compatible: false,
+      contains_onion_garlic: true,
+      contains_root_veg: false,
+      allergens: [],
+      tags: ["vegan", "gluten-free"],
+      sanitized_description: "Soft gluten-free steamed rice cakes with no dairy.",
+      is_available: true,
+    }
+  );
+  assert.equal(genuineGf.status, "ALLOWED", "Genuine gluten-free dish must NOT be falsely blocked");
+
+  // Spoofed 'peanut-free' description WITH structured PEANUTS tag -> STILL BLOCKED!
+  const spoofedPeanut = evaluateDishGuardrails(
+    { diet_preference: "ANY", allergens: ["PEANUTS"] },
+    {
+      name: "Special Noodles",
+      diet_tag: "VEGAN",
+      is_jain_compatible: false,
+      contains_onion_garlic: true,
+      contains_root_veg: false,
+      allergens: ["PEANUTS"],
+      tags: ["peanut-free"],
+      sanitized_description: "Claimed peanut-free Thai noodles",
+      is_available: true,
+    }
+  );
+  assert.equal(spoofedPeanut.status, "BLOCKED", "Structured PEANUTS tag must ALWAYS block even if text claims peanut-free");
+
+  // Negation-bleed attack: "no onion and peanut sauce" must STILL catch peanut!
+  const bleedAttack = evaluateDishGuardrails(
+    { diet_preference: "ANY", allergens: ["PEANUTS"] },
+    {
+      name: "Thai Bowl",
+      diet_tag: "VEGAN",
+      is_jain_compatible: false,
+      contains_onion_garlic: false,
+      contains_root_veg: false,
+      allergens: [],
+      tags: ["vegan"],
+      sanitized_description: "Served with no onion and peanut butter sauce.",
+      is_available: true,
+    }
+  );
+  assert.equal(bleedAttack.status, "BLOCKED", "Negation stripping must NOT bleed across 'and peanut'");
+
   // 3. ETA + Weather hook math
   const clearEta = calculateEtaBreakdown(20, 4, "CLEAR");
   const stormEta = calculateEtaBreakdown(20, 4, "STORM");

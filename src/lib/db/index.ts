@@ -80,12 +80,17 @@ function getSqliteDb(): SqliteDb {
 async function getPgPool(): Promise<PgPool> {
   if (!globalForDb.__twiggyPgPool) {
     const { Pool } = await import("pg");
+    const url = process.env.DATABASE_URL || "";
+    const disableSsl =
+      url.includes("localhost") ||
+      url.includes("127.0.0.1") ||
+      url.includes("sslmode=disable");
     globalForDb.__twiggyPgPool = new Pool({
-      connectionString: process.env.DATABASE_URL,
+      connectionString: url,
       max: 10,
-      ssl: process.env.DATABASE_URL?.includes("localhost")
-        ? undefined
-        : { rejectUnauthorized: false },
+      connectionTimeoutMillis: 10_000,
+      idleTimeoutMillis: 30_000,
+      ssl: disableSsl ? undefined : { rejectUnauthorized: false },
     });
   }
   return globalForDb.__twiggyPgPool;
@@ -216,7 +221,11 @@ export async function ensureDatabaseReady(): Promise<DbClient> {
         const { seedDatabase } = await import("./seed");
         await seedDatabase(db);
       }
-    })();
+    })().catch((err) => {
+      // Never poison the serverless instance with a cached rejected init promise
+      globalForDb.__twiggySchemaInitialized = undefined;
+      throw err;
+    });
   }
   await globalForDb.__twiggySchemaInitialized;
   return getDb();

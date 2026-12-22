@@ -185,23 +185,50 @@ export async function ensureSchema(db?: DbClient): Promise<void> {
   const sql = fs.readFileSync(schemaPath, "utf8");
   await client.exec(sql);
 
-  // Safe additive migration for existing DBs created before next_transition_at existed
-  try {
-    if (client.dialect === "postgres") {
-      await client.exec(
-        `ALTER TABLE orders ADD COLUMN IF NOT EXISTS next_transition_at TEXT;`
-      );
-    } else {
-      const cols = await client.all<{ name: string }>(`PRAGMA table_info(orders)`);
-      if (!cols.some((c) => c.name === "next_transition_at")) {
-        await client.exec(`ALTER TABLE orders ADD COLUMN next_transition_at TEXT;`);
+  // Safe additive migrations for existing DBs (preserves all v1 rows)
+  const addColumnIfMissing = async (table: string, col: string, ddlPg: string, ddlSqlite: string) => {
+    try {
+      if (client.dialect === "postgres") {
+        await client.exec(`ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS ${col} ${ddlPg};`);
+      } else {
+        const cols = await client.all<{ name: string }>(`PRAGMA table_info(${table})`);
+        if (!cols.some((c) => c.name === col)) {
+          await client.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${ddlSqlite};`);
+        }
       }
+    } catch {
+      // Column already present
     }
+  };
+
+  await addColumnIfMissing("orders", "next_transition_at", "TEXT", "TEXT");
+  await addColumnIfMissing("users", "role", "TEXT NOT NULL DEFAULT 'CUSTOMER'", "TEXT NOT NULL DEFAULT 'CUSTOMER'");
+  await addColumnIfMissing("users", "merchant_restaurant_id", "TEXT", "TEXT");
+  await addColumnIfMissing("users", "strict_allergy_mode", "INTEGER NOT NULL DEFAULT 0", "INTEGER NOT NULL DEFAULT 0");
+  await addColumnIfMissing("users", "monthly_budget_inr", "INTEGER NOT NULL DEFAULT 6000", "INTEGER NOT NULL DEFAULT 6000");
+
+  try {
     await client.exec(
       `CREATE INDEX IF NOT EXISTS idx_orders_next_transition ON orders(next_transition_at);`
     );
   } catch {
-    // Column/index already present
+    // Index already present
+  }
+
+  // Run Twiggy Genie 2.0 additive migration (001_v2_schema.sql)
+  const migrationPath = path.resolve(process.cwd(), "db", "migrations", "001_v2_schema.sql");
+  if (fs.existsSync(migrationPath)) {
+    const migSql = fs.readFileSync(migrationPath, "utf8");
+    await client.exec(migSql);
+  }
+
+  // Enable pgvector extension opportunistically on Postgres when available
+  if (client.dialect === "postgres") {
+    try {
+      await client.exec(`CREATE EXTENSION IF NOT EXISTS vector;`);
+    } catch {
+      // Non-fatal: JSON vector cosine fallback remains active
+    }
   }
 }
 

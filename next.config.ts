@@ -5,6 +5,7 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/**": [
       "./db/schema.sql",
+      "./db/migrations/**/*",
       "./data/twiggy_genie_v1/**/*",
       "./eval/results.json",
     ],

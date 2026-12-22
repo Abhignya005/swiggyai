@@ -1,0 +1,43 @@
+name: Twiggy Genie 2.0 CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Check secret hygiene (.env.example must have empty keys)
+        run: |
+          if grep -Eq '^(DATABASE_URL|GEMINI_API_KEY|OPENAI_API_KEY|UPSTASH_REDIS_REST_TOKEN|RAZORPAY_KEY_SECRET)=.+' .env.example; then
+            echo "ERROR: .env.example contains a non-empty secret value!"
+            exit 1
+          fi
+
+      - name: TypeScript strict typecheck
+        run: npm run typecheck
+
+      - name: Seed local isolated DB & run kernel tests
+        run: |
+          npm run db:seed
+          npm run test:kernel
+
+      - name: Run 600-case V2 eval & ablation benchmark
+        run: npx tsx scripts/eval-v2-suite.ts
+
+      - name: Production build check
+        run: npm run build
+

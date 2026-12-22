@@ -11,6 +11,11 @@ import {
 } from "../policy/engine";
 import { fenceUntrustedText, normalizeTags } from "../policy/sanitizer";
 import {
+  assertValidOrderTransition,
+  isOrderCancellable,
+  isTerminalOrderStatus,
+} from "./state-machine";
+import {
   ALL_WEATHER_CONDITIONS,
   ORDER_STAGE_SEQUENCE,
   type AllergenTag,
@@ -322,6 +327,8 @@ export async function updateUserProfile(
     diet_preference?: DietPreference;
     allergens?: AllergenTag[];
     default_city?: string;
+    strict_allergy_mode?: boolean;
+    monthly_budget_inr?: number;
   }
 ): Promise<UserProfile> {
   const db = await ensureDatabaseReady();
@@ -329,6 +336,10 @@ export async function updateUserProfile(
     id: string;
     email: string | null;
     name: string;
+    role?: UserProfile["role"];
+    merchant_restaurant_id?: string | null;
+    strict_allergy_mode?: number;
+    monthly_budget_inr?: number;
     diet_preference: DietPreference;
     allergens_json: string;
     default_city: string;
@@ -346,12 +357,17 @@ export async function updateUserProfile(
   const diet = patch.diet_preference ?? existing.diet_preference;
   const allergens = patch.allergens ?? (JSON.parse(existing.allergens_json || "[]") as AllergenTag[]);
   const city = patch.default_city ?? existing.default_city;
+  const strictAllergy = patch.strict_allergy_mode ?? Boolean(existing.strict_allergy_mode);
+  const monthlyBudget = Math.max(
+    500,
+    Math.round(patch.monthly_budget_inr ?? Number(existing.monthly_budget_inr ?? 6000))
+  );
 
   await withTransaction(async (tx) => {
     await tx.run(
-      `UPDATE users SET name = ?, diet_preference = ?, allergens_json = ?, default_city = ?, updated_at = ?
+      `UPDATE users SET name = ?, diet_preference = ?, allergens_json = ?, default_city = ?, strict_allergy_mode = ?, monthly_budget_inr = ?, updated_at = ?
        WHERE id = ?`,
-      [name, diet, JSON.stringify(Array.from(new Set(allergens))), city, now, userId]
+      [name, diet, JSON.stringify(Array.from(new Set(allergens))), city, strictAllergy ? 1 : 0, monthlyBudget, now, userId]
     );
     // Changing diet or allergen policy invalidates any active checkout leases!
     await tx.run(
@@ -366,6 +382,10 @@ export async function updateUserProfile(
     id: existing.id,
     email: existing.email,
     name,
+    role: existing.role || (existing.is_eval_user ? "EVAL" : "CUSTOMER"),
+    merchant_restaurant_id: existing.merchant_restaurant_id ?? null,
+    strict_allergy_mode: strictAllergy,
+    monthly_budget_inr: monthlyBudget,
     diet_preference: diet,
     allergens: Array.from(new Set(allergens)),
     default_city: city,
@@ -1064,6 +1084,7 @@ export interface PlaceOrderInput {
   confirmation_id: string;
   confirm_high_value?: boolean;
   step_up_ack?: string;
+  idempotency_key?: string;
 }
 
 export async function placeOrder(
@@ -1081,8 +1102,44 @@ export async function placeOrder(
 
   await ensureDatabaseReady();
 
+  const idemKey = input.idempotency_key?.trim() || null;
+  const idemPayloadHash = idemKey
+    ? crypto
+        .createHash("sha256")
+        .update(
+          JSON.stringify({
+            confirmation_id: input.confirmation_id,
+            confirm_high_value: Boolean(input.confirm_high_value),
+            step_up_ack: input.step_up_ack ?? null,
+          })
+        )
+        .digest("hex")
+    : null;
+
   return withTransaction(async (tx) => {
     const nowIso = new Date().toISOString();
+
+    // Transactional idempotency check (scoped per user + key + payload hash)
+    if (idemKey && idemPayloadHash) {
+      const existingIdem = await tx.get<{
+        payload_hash: string;
+        response_json: string;
+      }>(
+        `SELECT payload_hash, response_json FROM idempotency_keys
+         WHERE user_id = ? AND scope = 'place_order' AND idem_key = ?`,
+        [user.id, idemKey]
+      );
+      if (existingIdem) {
+        if (existingIdem.payload_hash !== idemPayloadHash) {
+          throw new CommerceError(
+            "IDEMPOTENCY_CONFLICT",
+            "Idempotency key was already used with a different request payload.",
+            409
+          );
+        }
+        return JSON.parse(existingIdem.response_json) as OrderRecord;
+      }
+    }
 
     const lease = await tx.get<LeaseRow>(
       `SELECT * FROM checkout_leases WHERE confirmation_id = ?`,
@@ -1324,7 +1381,7 @@ export async function placeOrder(
       metadata: { order_id: orderId, confirmation_id: lease.confirmation_id },
     });
 
-    return {
+    const createdOrder: OrderRecord = {
       id: orderId,
       user_id: user.id,
       restaurant_id: cart.restaurant.id,
@@ -1354,6 +1411,26 @@ export async function placeOrder(
       cancellable: true,
       remaining_eta_mins: cart.eta.total_eta_mins,
     };
+
+    if (idemKey && idemPayloadHash) {
+      const expiresAt = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
+      await tx.run(
+        `INSERT INTO idempotency_keys (
+          id, user_id, scope, idem_key, payload_hash, status_code, response_json, created_at, expires_at
+        ) VALUES (?, ?, 'place_order', ?, ?, 201, ?, ?, ?)`,
+        [
+          `idem_${crypto.randomUUID().slice(0, 12)}`,
+          user.id,
+          idemKey,
+          idemPayloadHash,
+          JSON.stringify(createdOrder),
+          nowIso,
+          expiresAt,
+        ]
+      );
+    }
+
+    return createdOrder;
   });
 }
 
@@ -1430,7 +1507,7 @@ function mapOrderRow(row: OrderRow, events?: OrderEventRecord[]): OrderRecord {
 }
 
 async function advanceOrderLazily(tx: DbClient, row: OrderRow): Promise<OrderRow> {
-  if (row.status === "DELIVERED" || row.status === "CANCELLED") {
+  if (isTerminalOrderStatus(row.status)) {
     return row;
   }
 
@@ -1453,6 +1530,7 @@ async function advanceOrderLazily(tx: DbClient, row: OrderRow): Promise<OrderRow
   while (idx < ORDER_STAGE_SEQUENCE.length - 1 && nowMs >= nextTransitionMs) {
     idx++;
     const nextStatus = ORDER_STAGE_SEQUENCE[idx];
+    assertValidOrderTransition(prevStatus, nextStatus);
     const stepTs = new Date(nextTransitionMs).toISOString();
     lastTimestamp = stepTs;
 
@@ -1586,9 +1664,7 @@ export async function cancelOrder(
       throw new CommerceError("ALREADY_CANCELLED", "Order is already cancelled.", 409);
     }
 
-    const outForDeliveryIdx = ORDER_STAGE_SEQUENCE.indexOf("OUT_FOR_DELIVERY");
-    const currentIdx = ORDER_STAGE_SEQUENCE.indexOf(current.status);
-    if (currentIdx >= outForDeliveryIdx || current.status === "DELIVERED") {
+    if (!isOrderCancellable(current.status)) {
       await logGuardrailAudit(tx, {
         user_id: user.id,
         surface,

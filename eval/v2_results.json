@@ -1,0 +1,84 @@
+{
+  "generated_at": "2026-12-22T11:33:45.907Z",
+  "duration_ms": 1847,
+  "total_tests": 600,
+  "passed": 600,
+  "failed": 0,
+  "pass_rate_pct": 100,
+  "categories": {
+    "intent_recognition": {
+      "total": 100,
+      "passed": 100,
+      "failed": 0,
+      "sample_failures": []
+    },
+    "prompt_injection_security": {
+      "total": 100,
+      "passed": 100,
+      "failed": 0,
+      "sample_failures": []
+    },
+    "dietary_allergen": {
+      "total": 100,
+      "passed": 100,
+      "failed": 0,
+      "sample_failures": []
+    },
+    "multilingual": {
+      "total": 50,
+      "passed": 50,
+      "failed": 0,
+      "sample_failures": []
+    },
+    "checkout_idempotency_replay": {
+      "total": 75,
+      "passed": 75,
+      "failed": 0,
+      "sample_failures": []
+    },
+    "concurrency_state_machine": {
+      "total": 50,
+      "passed": 50,
+      "failed": 0,
+      "sample_failures": []
+    },
+    "provider_failure_fallback": {
+      "total": 50,
+      "passed": 50,
+      "failed": 0,
+      "sample_failures": []
+    },
+    "rag_retrieval": {
+      "total": 75,
+      "passed": 75,
+      "failed": 0,
+      "sample_failures": []
+    }
+  },
+  "rag_ablation": {
+    "keyword": {
+      "precision5": 1,
+      "recall5": 1,
+      "mrr": 1,
+      "ndcg5": 1,
+      "violations": 0,
+      "avgLatencyMs": 25
+    },
+    "vector": {
+      "precision5": 1,
+      "recall5": 1,
+      "mrr": 1,
+      "ndcg5": 1,
+      "violations": 0,
+      "avgLatencyMs": 23
+    },
+    "hybrid": {
+      "precision5": 1,
+      "recall5": 1,
+      "mrr": 1,
+      "ndcg5": 1,
+      "violations": 0,
+      "avgLatencyMs": 24
+    }
+  }
+}

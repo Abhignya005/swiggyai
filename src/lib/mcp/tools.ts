@@ -11,6 +11,7 @@ import {
   viewCart,
 } from "../commerce/kernel";
 import type { UserProfile } from "../types";
+import { MCP_V2_TOOLS } from "./v2-tools";
 
 export interface McpToolDefinition {
   name: string;
@@ -60,6 +61,7 @@ const placeOrderSchema = z.object({
   confirmation_id: z.string().min(1),
   confirm_high_value: z.boolean().optional().default(false),
   step_up_ack: z.string().optional(),
+  idempotency_key: z.string().min(1).max(128).optional(),
 });
 
 const trackOrderSchema = z.object({
@@ -173,6 +175,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
         confirmation_id: { type: "string", description: "Single-use lease ID returned by preview_order" },
         confirm_high_value: { type: "boolean", description: "Must be true if order total exceeds ₹2,000" },
         step_up_ack: { type: "string", description: "Optional user confirmation acknowledgement phrase" },
+        idempotency_key: { type: "string", description: "Optional client idempotency key preventing duplicate orders on retry" },
       },
       additionalProperties: false,
     },
@@ -217,7 +220,13 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   },
 ];
 
-export const MCP_TOOL_MAP = new Map(MCP_TOOLS.map((t) => [t.name, t]));
+export const MCP_ALL_TOOLS: McpToolDefinition[] = [...MCP_TOOLS, ...MCP_V2_TOOLS];
+
+export const MCP_TOOL_MAP = new Map(MCP_ALL_TOOLS.map((t) => [t.name, t]));
+
+export function getExposedMcpTools(): McpToolDefinition[] {
+  return process.env.MCP_LEGACY_STRICT === "true" ? MCP_TOOLS : MCP_ALL_TOOLS;
+}
 
 export async function invokeMcpTool(
   user: UserProfile,

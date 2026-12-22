@@ -2,7 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { hashBearerToken } from "../policy/engine";
 import { sanitizeUntrustedText } from "../policy/sanitizer";
-import type { AllergenTag, DietPreference, DishDietTag, SpiceLevel } from "../types";
+import type { AllergenTag, DietPreference, DishDietTag, SpiceLevel, UserRole } from "../types";
+import { buildScopesForRole } from "../auth/tokens";
 import type { DbClient } from "./index";
 import { ensureSchema, getDb, withTransaction } from "./index";
 
@@ -56,6 +57,8 @@ export const DEMO_USERS: Array<{
   id: string;
   email: string;
   name: string;
+  role: UserRole;
+  merchant_restaurant_id: string | null;
   diet_preference: DietPreference;
   allergens: AllergenTag[];
   default_city: string;
@@ -65,6 +68,8 @@ export const DEMO_USERS: Array<{
     id: "usr_demo_jain",
     email: "aarav.jain@twiggy.demo",
     name: "Aarav Mehta (Jain + Peanut Allergy)",
+    role: "CUSTOMER",
+    merchant_restaurant_id: null,
     diet_preference: "JAIN",
     allergens: ["PEANUTS"],
     default_city: "Bengaluru",
@@ -74,6 +79,8 @@ export const DEMO_USERS: Array<{
     id: "usr_demo_veg",
     email: "diya.veg@twiggy.demo",
     name: "Diya Nair (Pure Veg + Tree Nuts)",
+    role: "CUSTOMER",
+    merchant_restaurant_id: null,
     diet_preference: "PURE_VEG",
     allergens: ["TREE_NUTS"],
     default_city: "Mumbai",
@@ -83,10 +90,34 @@ export const DEMO_USERS: Array<{
     id: "usr_demo_open",
     email: "kabir.foodie@twiggy.demo",
     name: "Kabir Rao (No Diet Limit + Shellfish)",
+    role: "CUSTOMER",
+    merchant_restaurant_id: null,
     diet_preference: "ANY",
     allergens: ["SHELLFISH"],
     default_city: "Hyderabad",
     demo_token: "tg_demo_foodie_kabir_2026",
+  },
+  {
+    id: "usr_demo_merchant",
+    email: "merchant.rest001@twiggy.demo",
+    name: "Saffron Kitchen Merchant (rest_001)",
+    role: "MERCHANT",
+    merchant_restaurant_id: "rest_001",
+    diet_preference: "ANY",
+    allergens: [],
+    default_city: "Bengaluru",
+    demo_token: "tg_demo_merchant_rest001_2026",
+  },
+  {
+    id: "usr_demo_admin",
+    email: "admin.ops@twiggy.demo",
+    name: "Twiggy Genie Admin (Security & Ops)",
+    role: "ADMIN",
+    merchant_restaurant_id: null,
+    diet_preference: "ANY",
+    allergens: [],
+    default_city: "Bengaluru",
+    demo_token: "tg_demo_admin_ops_2026",
   },
 ];
 
@@ -250,14 +281,16 @@ export async function seedDatabase(existingDb?: DbClient): Promise<SeedSummary> 
     for (const u of DEMO_USERS) {
       await tx.run(
         `INSERT INTO users (
-          id, email, name, diet_preference, allergens_json, default_city,
+          id, email, name, role, merchant_restaurant_id, diet_preference, allergens_json, default_city,
           is_eval_user, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
         ON CONFLICT (id) DO NOTHING`,
         [
           u.id,
           u.email,
           u.name,
+          u.role,
+          u.merchant_restaurant_id,
           u.diet_preference,
           JSON.stringify(u.allergens),
           u.default_city,
@@ -284,7 +317,7 @@ export async function seedDatabase(existingDb?: DbClient): Promise<SeedSummary> 
           u.id,
           tokenHash,
           u.demo_token.slice(0, 14),
-          JSON.stringify(["mcp:read", "mcp:write", "orders:read", "orders:write"]),
+          JSON.stringify(buildScopesForRole(u.role)),
           now,
         ]
       );

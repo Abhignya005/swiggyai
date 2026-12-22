@@ -1,3 +1,5 @@
+export type UserRole = "CUSTOMER" | "MERCHANT" | "ADMIN" | "EVAL";
+
 export type DietPreference =
   | "ANY"
   | "VEG"
@@ -69,6 +71,10 @@ export interface UserProfile {
   id: string;
   email: string | null;
   name: string;
+  role: UserRole;
+  merchant_restaurant_id: string | null;
+  strict_allergy_mode: boolean;
+  monthly_budget_inr: number;
   diet_preference: DietPreference;
   allergens: AllergenTag[];
   default_city: string;

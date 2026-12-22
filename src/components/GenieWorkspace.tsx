@@ -3,12 +3,16 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   Activity,
+  BarChart3,
   Bot,
   CloudRain,
   Compass,
   Flame,
   KeyRound,
+  Lock,
   MessageSquare,
+  Mic,
+  RefreshCw,
   Send,
   Shield,
   ShieldAlert,
@@ -34,8 +38,11 @@ import {
   type WeatherCondition,
 } from "@/lib/types";
 import { CartDrawer } from "./CartDrawer";
+import { InsightsMemoryHub } from "./InsightsMemoryHub";
+import { IntelligenceHub } from "./IntelligenceHub";
 import { MarkdownText } from "./MarkdownText";
 import { McpConsole } from "./McpConsole";
+import { OpsAdminHub } from "./OpsAdminHub";
 import { OrderTrackerCard } from "./OrderTrackerCard";
 import { RestaurantExplorer } from "./RestaurantExplorer";
 
@@ -56,7 +63,7 @@ const QUICK_PROMPTS = [
   "Track mera order",
 ];
 
-type TabKey = "chat" | "explore" | "orders" | "mcp";
+type TabKey = "chat" | "intelligence" | "explore" | "insights" | "orders" | "ops" | "mcp";
 
 export function GenieWorkspace() {
   const [token, setToken] = useState<string>("");
@@ -68,6 +75,8 @@ export function GenieWorkspace() {
 
   const [cartOpen, setCartOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [voiceLang, setVoiceLang] = useState<"en-IN" | "hi-IN" | "te-IN">("en-IN");
   const [toast, setToast] = useState<{ msg: string; tone: "ok" | "error" } | null>(null);
 
   const [messages, setMessages] = useState<ChatMessage[]>([
@@ -436,17 +445,20 @@ export function GenieWorkspace() {
           </div>
         </div>
 
-        {/* Navigation Tabs */}
+            {/* Navigation Tabs */}
         <div className="mx-auto max-w-7xl px-4 sm:px-6 flex items-center gap-1 border-t border-slate-800/80 overflow-x-auto">
           {(
             [
               { key: "chat", label: "Genie Chat", icon: MessageSquare },
+              { key: "intelligence", label: "RAG, Budget & Group", icon: Sparkles },
               { key: "explore", label: "Explore (120 / 3,000)", icon: Compass },
+              { key: "insights", label: "Analytics & Memory", icon: BarChart3 },
               {
                 key: "orders",
                 label: `Order Tracker${orders.length ? ` (${orders.length})` : ""}`,
                 icon: Truck,
               },
+              { key: "ops", label: "Ops & Security", icon: Lock },
               { key: "mcp", label: "MCP & Eval Hub", icon: Terminal },
             ] as Array<{ key: TabKey; label: string; icon: React.ComponentType<{ className?: string }> }>
           ).map((item) => {
@@ -561,7 +573,7 @@ export function GenieWorkspace() {
                 ))}
               </div>
 
-              {/* Input bar */}
+              {/* Input bar with browser-native Voice STT (shows text before send!) */}
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -569,10 +581,71 @@ export function GenieWorkspace() {
                 }}
                 className="p-3 border-t border-slate-200 bg-white flex items-center gap-2"
               >
+                <select
+                  value={voiceLang}
+                  onChange={(e) => setVoiceLang(e.target.value as "en-IN" | "hi-IN" | "te-IN")}
+                  aria-label="Voice language"
+                  className="hidden sm:block rounded-xl border border-slate-200 bg-slate-50 px-2 py-2.5 text-[11px] font-medium"
+                >
+                  <option value="en-IN">EN</option>
+                  <option value="hi-IN">HI</option>
+                  <option value="te-IN">TE</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const win = window as unknown as {
+                      SpeechRecognition?: new () => {
+                        lang: string;
+                        interimResults: boolean;
+                        onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+                        onerror: () => void;
+                        onend: () => void;
+                        start: () => void;
+                      };
+                      webkitSpeechRecognition?: new () => {
+                        lang: string;
+                        interimResults: boolean;
+                        onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+                        onerror: () => void;
+                        onend: () => void;
+                        start: () => void;
+                      };
+                    };
+                    const SR = win.SpeechRecognition || win.webkitSpeechRecognition;
+                    if (!SR) {
+                      showToast("Voice input not supported in this browser — use text input.", "error");
+                      return;
+                    }
+                    const rec = new SR();
+                    rec.lang = voiceLang;
+                    rec.interimResults = false;
+                    setListening(true);
+                    rec.onresult = (e) => {
+                      const transcript = e.results?.[0]?.[0]?.transcript || "";
+                      if (transcript) {
+                        setInput(transcript);
+                        showToast("Voice captured — review text before sending.", "ok");
+                      }
+                    };
+                    rec.onerror = () => setListening(false);
+                    rec.onend = () => setListening(false);
+                    rec.start();
+                  }}
+                  title="Voice input (explicit click, shows transcript before sending)"
+                  aria-label="Voice input"
+                  className={`rounded-xl border px-3 py-2.5 transition ${
+                    listening
+                      ? "bg-red-600 border-red-600 text-white animate-pulse"
+                      : "bg-slate-50 border-slate-200 text-slate-600 hover:border-saffron-400"
+                  }`}
+                >
+                  <Mic className="w-4 h-4" />
+                </button>
                 <input
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
-                  placeholder="Ask in English or Hinglish (e.g., 'barish mein jaldi veg biryani dikhao')..."
+                  placeholder="Ask in English, Hindi, Hinglish, or Telugu..."
                   className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-saffron-400"
                   disabled={sending}
                 />
@@ -683,11 +756,37 @@ export function GenieWorkspace() {
           </div>
         )}
 
+        {tab === "intelligence" && user && token && (
+          <IntelligenceHub
+            token={token}
+            user={user}
+            onCartUpdated={(c) => setCart(c)}
+            onToast={showToast}
+          />
+        )}
+
         {tab === "explore" && user && token && (
           <RestaurantExplorer
             token={token}
             user={user}
             onCartUpdated={(c) => setCart(c)}
+            onToast={showToast}
+          />
+        )}
+
+        {tab === "insights" && user && token && (
+          <InsightsMemoryHub token={token} onToast={showToast} />
+        )}
+
+        {tab === "ops" && user && token && (
+          <OpsAdminHub
+            token={token}
+            userRole={user.role}
+            onSwitchToken={async (demoTok) => {
+              const ok = await loadSession(demoTok);
+              if (ok) showToast("Switched RBAC session cleanly!", "ok");
+              else showToast("Demo account not seeded yet.", "error");
+            }}
             onToast={showToast}
           />
         )}
@@ -822,7 +921,25 @@ export function GenieWorkspace() {
                 </select>
               </div>
 
-              <div className="pt-2 border-t border-slate-200 flex items-center justify-between gap-2">
+              <div className="pt-2 border-t border-slate-200 flex items-center justify-between gap-2 flex-wrap">
+                <button
+                  onClick={async () => {
+                    const res = await fetch("/api/auth/renew", {
+                      method: "POST",
+                      headers: { Authorization: `Bearer ${token}` },
+                    });
+                    if (res.ok) {
+                      const json = await res.json();
+                      setToken(json.token);
+                      window.localStorage.setItem("twiggy_genie_token", json.token);
+                      showToast(`Session renewed (kept user ${json.user_id}, cart & orders)!`, "ok");
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  Renew Token
+                </button>
                 <button
                   onClick={async () => {
                     await mintFreshEvalToken();

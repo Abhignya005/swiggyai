@@ -14,6 +14,7 @@ const placeSchema = z.object({
   confirmation_id: z.string().min(1),
   confirm_high_value: z.boolean().optional().default(false),
   step_up_ack: z.string().optional(),
+  idempotency_key: z.string().min(1).max(128).optional(),
 });
 
 export async function GET(request: Request) {
@@ -33,7 +34,15 @@ export async function POST(request: Request) {
   }
 
   try {
-    const order = await placeOrder(user, parsed.data, "rest");
+    const headerIdem = request.headers.get("idempotency-key")?.trim();
+    const order = await placeOrder(
+      user,
+      {
+        ...parsed.data,
+        idempotency_key: parsed.data.idempotency_key ?? headerIdem,
+      },
+      "rest"
+    );
     return NextResponse.json({ order }, { status: 201 });
   } catch (err) {
     if (err instanceof CommerceError) {

@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { authenticateBearerToken } from "@/lib/auth/tokens";
-import { MCP_TOOLS, invokeMcpTool } from "@/lib/mcp/tools";
+import { MCP_TOOLS, getExposedMcpTools, invokeMcpTool } from "@/lib/mcp/tools";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -238,11 +238,12 @@ export async function POST(request: Request) {
     }
 
     if (method === "tools/list") {
+      const exposed = getExposedMcpTools();
       return {
         jsonrpc: "2.0",
         id,
         result: {
-          tools: MCP_TOOLS.map((t) => ({
+          tools: exposed.map((t) => ({
             name: t.name,
             description: t.description,
             inputSchema: t.inputSchema,

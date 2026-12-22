@@ -11,8 +11,10 @@
     "typecheck": "tsc --noEmit",
     "dataset:generate": "tsx scripts/generate-dataset.ts",
     "db:seed": "tsx scripts/seed.ts",
+    "ingest:v2": "tsx scripts/ingest-v2.ts",
     "test:kernel": "tsx scripts/test-kernel.ts",
-    "eval:run": "tsx scripts/run-eval.ts"
+    "eval:run": "tsx scripts/run-eval.ts",
+    "eval:v2": "tsx scripts/eval-v2-suite.ts"
   },
   "dependencies": {
     "lucide-react": "^0.475.0",

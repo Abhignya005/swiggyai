@@ -68,13 +68,17 @@ export function IntelligenceHub({
 
   // RAG state
   const [ragQuery, setRagQuery] = useState("spicy paneer or jain rice");
-  const [ragMode, setRagMode] = useState<"hybrid" | "keyword" | "vector">("hybrid");
   const [ragResults, setRagResults] = useState<RagItem[]>([]);
-  const [ragMeta, setRagMeta] = useState<{ lang: string; latency: number; safeCount: number } | null>(null);
   const [ragBusy, setRagBusy] = useState(false);
 
-  // Dish detail drawer (nutrition + graph + explanation + substitutes)
-  const [detail, setDetail] = useState<Record<string, unknown> | null>(null);
+  // Dish detail drawer (nutrition + ingredients + substitutes)
+  const [detail, setDetail] = useState<{
+    dish?: { name?: string; price_inr?: number; diet_tag?: string; restaurant_name?: string; description?: string };
+    nutrition?: { status?: string; calories_kcal?: number | null; protein_g?: number | null; carbs_g?: number | null; fat_g?: number | null; note?: string } | null;
+    ingredients?: Array<{ name?: string; status?: string }> | null;
+    substitutes?: { substitutes?: Array<{ dish_id: string; name: string; restaurant_name: string; price_inr: number; reason?: string }> } | null;
+    explanation?: { reasons?: string[] } | null;
+  } | null>(null);
 
   // Budget optimizer state
   const [budgetInr, setBudgetInr] = useState(600);
@@ -92,18 +96,13 @@ export function IntelligenceHub({
     if (!ragQuery.trim()) return;
     setRagBusy(true);
     try {
-      const qs = new URLSearchParams({ q: ragQuery, mode: ragMode, limit: "12" });
+      const qs = new URLSearchParams({ q: ragQuery, mode: "hybrid", limit: "12" });
       const res = await fetch(`/api/rag/search?${qs.toString()}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
         const json = await res.json();
         setRagResults(json.results || []);
-        setRagMeta({
-          lang: json.detected_language,
-          latency: json.retrieval_latency_ms,
-          safeCount: json.total_safe_candidates,
-        });
       }
     } finally {
       setRagBusy(false);
@@ -196,9 +195,9 @@ export function IntelligenceHub({
       {/* Sub-navigation */}
       <div className="flex flex-wrap gap-2">
         {[
-          { k: "rag", label: "Hybrid RAG Discovery", icon: Sparkles },
-          { k: "budget", label: "Paise DP Budget Planner", icon: Calculator },
-          { k: "group", label: "Collaborative Group Order", icon: Users },
+          { k: "rag", label: "Smart Dish Search", icon: Sparkles },
+          { k: "budget", label: "Budget Meal Finder", icon: Calculator },
+          { k: "group", label: "Group Order", icon: Users },
         ].map((t) => {
           const Icon = t.icon;
           return (
@@ -227,19 +226,10 @@ export function IntelligenceHub({
                 value={ragQuery}
                 onChange={(e) => setRagQuery(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && runRagSearch()}
-                placeholder="Search in English, Hindi, Hinglish, or Telugu (e.g. జైన్ పనీర్)..."
+                placeholder="Search in English, Hindi, Hinglish, or Telugu..."
                 className="w-full rounded-xl border border-stone-200/80 dark:border-white/15 bg-white/80 dark:bg-white/5 pl-9 pr-3 py-2 text-xs text-stone-900 dark:text-white focus:ring-2 focus:ring-brand-400 focus:outline-none"
               />
             </div>
-            <select
-              value={ragMode}
-              onChange={(e) => setRagMode(e.target.value as "hybrid" | "keyword" | "vector")}
-              className="rounded-xl border border-stone-200/80 dark:border-white/15 bg-white/80 dark:bg-white/5 px-3 py-2 text-xs font-medium text-stone-800 dark:text-stone-100"
-            >
-              <option value="hybrid" className="bg-white dark:bg-[#211916]">Hybrid (RRF)</option>
-              <option value="keyword" className="bg-white dark:bg-[#211916]">Keyword only</option>
-              <option value="vector" className="bg-white dark:bg-[#211916]">Vector only</option>
-            </select>
             <button
               onClick={runRagSearch}
               disabled={ragBusy}
@@ -248,15 +238,6 @@ export function IntelligenceHub({
               {ragBusy ? "Searching..." : "Search"}
             </button>
           </div>
-
-          {ragMeta && (
-            <div className="text-[11px] font-mono text-stone-500 dark:text-stone-400 flex flex-wrap gap-3">
-              <span>lang: <strong className="text-stone-900 dark:text-white">{ragMeta.lang}</strong></span>
-              <span>safe_candidates: <strong className="text-stone-900 dark:text-white">{ragMeta.safeCount}</strong></span>
-              <span>latency: <strong className="text-stone-900 dark:text-white">{ragMeta.latency}ms</strong></span>
-              <span className="text-emerald-700 dark:text-emerald-400">Hard diet/allergen filters enforced before ranking</span>
-            </div>
-          )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {ragResults.map((item) => (
@@ -280,14 +261,11 @@ export function IntelligenceHub({
                     </div>
                     <p className="text-[11px] text-stone-600 dark:text-stone-300 line-clamp-2">{item.description}</p>
                     <div className="flex flex-wrap gap-1">
-                      {item.reason_codes.slice(0, 4).map((rc) => (
-                        <span key={rc} className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30">
-                          {rc}
+                      {item.reason_codes.slice(0, 3).map((rc) => (
+                        <span key={rc} className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30">
+                          {rc.toLowerCase().replace(/_/g, " ")}
                         </span>
                       ))}
-                    </div>
-                    <div className="text-[10px] font-mono text-stone-400">
-                      kw:{item.keyword_score} · vec:{item.vector_score} · rrf:{item.rrf_score}
                     </div>
                   </div>
                   <div className="flex gap-1.5 pt-1">
@@ -295,7 +273,7 @@ export function IntelligenceHub({
                       onClick={() => openDishDetails(item.dish_id)}
                       className="flex-1 inline-flex items-center justify-center gap-1 rounded-xl border border-stone-200 dark:border-white/15 px-2 py-1.5 text-[11px] font-medium text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-white/10"
                     >
-                      <Info className="w-3 h-3" /> Graph & Nutrition
+                      <Info className="w-3 h-3" /> Details
                     </button>
                     <button
                       onClick={() => addDish(item.dish_id)}
@@ -338,7 +316,7 @@ export function IntelligenceHub({
               onClick={runBudgetOptimizer}
               className="rounded-xl btn-gradient px-4 py-2 text-xs font-semibold text-white"
             >
-              Optimize in Exact Paise
+              Find Best Combo
             </button>
           </div>
 
@@ -348,26 +326,26 @@ export function IntelligenceHub({
                 <div className="flex justify-between items-center">
                   <div>
                     <div className="text-sm font-bold text-stone-900 dark:text-white">{budgetRes.best.restaurant_name}</div>
-                    <div className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400">{budgetRes.best.algorithm}</div>
+                    <div className="text-[11px] text-emerald-700 dark:text-emerald-400">Best match for your budget</div>
                   </div>
                   <div className="text-right">
-                    <div className="text-base font-bold text-emerald-800">
+                    <div className="text-base font-bold text-emerald-800 dark:text-emerald-300">
                       ₹{(budgetRes.best.total_paise / 100).toFixed(2)}
                     </div>
-                    <div className="text-[11px] text-slate-600">
+                    <div className="text-[11px] text-stone-600 dark:text-stone-300">
                       ₹{(budgetRes.best.remaining_budget_paise / 100).toFixed(2)} left
                     </div>
                   </div>
                 </div>
-                <div className="divide-y divide-emerald-100 text-xs">
+                <div className="divide-y divide-emerald-100 dark:divide-emerald-500/20 text-xs">
                   {budgetRes.best.items.map((i) => (
                     <div key={i.dish_id} className="py-1.5 flex justify-between">
                       <span>{i.quantity}× {i.name}</span>
-                      <span className="font-mono">₹{(i.line_total_paise / 100).toFixed(0)}</span>
+                      <span>₹{(i.line_total_paise / 100).toFixed(0)}</span>
                     </div>
                   ))}
                 </div>
-                <div className="text-[11px] text-slate-600 space-y-0.5 pt-1">
+                <div className="text-[11px] text-stone-600 dark:text-stone-300 space-y-0.5 pt-1">
                   {budgetRes.best.explanation.map((line, idx) => <div key={idx}>• {line}</div>)}
                 </div>
               </div>
@@ -409,8 +387,8 @@ export function IntelligenceHub({
               <input
                 value={inviteJoin}
                 onChange={(e) => setInviteJoin(e.target.value)}
-                placeholder="Invite code (e.g. TG-A1B2C3)"
-                className="flex-1 rounded-xl border border-stone-200 dark:border-white/15 bg-white/80 dark:bg-white/5 px-3 py-2 text-xs font-mono text-stone-900 dark:text-white"
+                placeholder="Enter invite code"
+                className="flex-1 rounded-xl border border-stone-200 dark:border-white/15 bg-white/80 dark:bg-white/5 px-3 py-2 text-xs text-stone-900 dark:text-white"
               />
               <button
                 onClick={handleJoinGroup}
@@ -425,15 +403,15 @@ export function IntelligenceHub({
                 <div key={g.id} className="rounded-xl surface-readable p-3 flex items-center justify-between gap-2 text-xs">
                   <div>
                     <div className="font-semibold text-stone-900 dark:text-[#FFF8F0]">{g.name}</div>
-                    <div className="font-mono text-[10px] text-stone-500 dark:text-stone-400">
-                      {g.invite_code} · {g.member_count} member(s) · ₹{(g.total_budget_paise / 100).toFixed(0)} · {g.status}
+                    <div className="text-[11px] text-stone-500 dark:text-stone-400">
+                      Code: <strong>{g.invite_code}</strong> · {g.member_count} people · ₹{(g.total_budget_paise / 100).toFixed(0)}
                     </div>
                   </div>
                   <button
                     onClick={() => handleOptimizeGroup(g.id)}
                     className="rounded-lg bg-emerald-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-700"
                   >
-                    Solve Group
+                    Find Picks
                   </button>
                 </div>
               ))}
@@ -441,9 +419,9 @@ export function IntelligenceHub({
           </div>
 
           <div className="rounded-3xl glass-panel p-5 space-y-3">
-            <h3 className="text-sm font-semibold text-stone-900 dark:text-[#FFF8F0]">Constraint Solver Split (Privacy-Safe)</h3>
+            <h3 className="text-sm font-semibold text-stone-900 dark:text-[#FFF8F0]">Group Meal Split</h3>
             {!groupOpt ? (
-              <p className="text-xs text-stone-500 dark:text-stone-400">Create a group and click <strong>Solve Group</strong> to find one open restaurant satisfying every participant&apos;s private diet/allergen rules within budget.</p>
+              <p className="text-xs text-stone-500 dark:text-stone-400">Create a group and click <strong>Find Picks</strong> to choose one open restaurant that works for everyone&apos;s diet and budget.</p>
             ) : !groupOpt.feasible ? (
               <div className="rounded-xl border border-red-200 dark:border-red-500/40 bg-red-50 dark:bg-red-950/40 p-3 text-xs text-red-800 dark:text-red-200">{groupOpt.reason}</div>
             ) : (
@@ -471,18 +449,72 @@ export function IntelligenceHub({
         </div>
       )}
 
-      {/* Dish Knowledge Graph + Nutrition + Explanation Modal */}
+      {/* Clean Dish Details Modal */}
       {detail && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
-            <div className="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
-              <span className="text-sm font-semibold">Grounded Nutrition, Graph & Substitutes</span>
-              <button onClick={() => setDetail(null)}><X className="w-4 h-4" /></button>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/60 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-lg rounded-3xl glass-premium surface-readable shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
+            <div className="bg-gradient-to-r from-[#211916] to-[#382A24] text-white px-5 py-3.5 flex items-center justify-between">
+              <span className="text-sm font-semibold">{detail.dish?.name || "Dish Details"}</span>
+              <button onClick={() => setDetail(null)} aria-label="Close"><X className="w-4 h-4" /></button>
             </div>
-            <div className="p-4 overflow-y-auto space-y-3 text-xs">
-              <pre className="rounded-xl bg-slate-950 text-emerald-300 p-3 text-[11px] font-mono overflow-x-auto max-h-96 dark-scroll">
-                {JSON.stringify(detail, null, 2)}
-              </pre>
+            <div className="p-5 overflow-y-auto space-y-4 text-xs">
+              {detail.dish?.description && (
+                <p className="text-stone-600 dark:text-stone-300">{detail.dish.description}</p>
+              )}
+              {detail.nutrition && (
+                <div className="rounded-2xl border border-stone-200 dark:border-white/10 p-3.5 space-y-2">
+                  <div className="font-semibold text-stone-900 dark:text-white">Nutrition Info</div>
+                  {detail.nutrition.calories_kcal != null ? (
+                    <div className="grid grid-cols-4 gap-2 text-center">
+                      <div className="rounded-xl bg-stone-100 dark:bg-white/5 p-2">
+                        <div className="text-[10px] text-stone-500">Calories</div>
+                        <div className="font-bold">{detail.nutrition.calories_kcal}</div>
+                      </div>
+                      <div className="rounded-xl bg-stone-100 dark:bg-white/5 p-2">
+                        <div className="text-[10px] text-stone-500">Protein</div>
+                        <div className="font-bold">{detail.nutrition.protein_g ?? "—"}g</div>
+                      </div>
+                      <div className="rounded-xl bg-stone-100 dark:bg-white/5 p-2">
+                        <div className="text-[10px] text-stone-500">Carbs</div>
+                        <div className="font-bold">{detail.nutrition.carbs_g ?? "—"}g</div>
+                      </div>
+                      <div className="rounded-xl bg-stone-100 dark:bg-white/5 p-2">
+                        <div className="text-[10px] text-stone-500">Fat</div>
+                        <div className="font-bold">{detail.nutrition.fat_g ?? "—"}g</div>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-stone-500">Nutrition details not available for this dish.</p>
+                  )}
+                </div>
+              )}
+              {detail.explanation?.reasons && detail.explanation.reasons.length > 0 && (
+                <div className="space-y-1">
+                  <div className="font-semibold">Why it fits</div>
+                  <ul className="space-y-1 text-stone-600 dark:text-stone-300">
+                    {detail.explanation.reasons.map((r, i) => <li key={i}>• {r}</li>)}
+                  </ul>
+                </div>
+              )}
+              {detail.substitutes?.substitutes && detail.substitutes.substitutes.length > 0 && (
+                <div className="space-y-2">
+                  <div className="font-semibold">Similar Options</div>
+                  {detail.substitutes.substitutes.slice(0, 3).map((s) => (
+                    <div key={s.dish_id} className="rounded-xl border border-stone-200 dark:border-white/10 p-2.5 flex items-center justify-between gap-2">
+                      <div>
+                        <div className="font-semibold">{s.name}</div>
+                        <div className="text-[11px] text-stone-500">{s.restaurant_name} · ₹{s.price_inr}</div>
+                      </div>
+                      <button
+                        onClick={() => { void addDish(s.dish_id); setDetail(null); }}
+                        className="rounded-lg btn-gradient px-3 py-1 text-[11px] font-semibold text-white"
+                      >
+                        Add
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </div>

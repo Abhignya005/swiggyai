@@ -16,3 +16,4 @@
 ## Limitations & Scientific Honesty
 - The 1,200 V3 cases and 600 V2 cases validate deterministic invariants, security boundaries, and latency in an automated harness; they do not represent large-scale live human user studies.
 - ETA prediction and merchant demand baselines use synthetic/seed data until production order volume accumulates.
+

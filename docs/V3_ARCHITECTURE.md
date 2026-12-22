@@ -49,3 +49,4 @@ flowchart TD
 1. **Cognitive Modules Never Mutate Orders Directly**: All cart, checkout, payment, and order mutations pass through `src/lib/commerce/kernel.ts`.
 2. **Hard Constraints > Soft Preferences**: Diet, Jain, and allergen/graph checks execute deterministically before ranking and cannot be relaxed by Taste Twin, GenieLearn, GenieImagine, or GenieCouncil.
 3. **User Isolation & Consent**: Every cognitive table is keyed by `user_id`, checked against `user_consent_settings`, and supports export/reset/deletion.
+

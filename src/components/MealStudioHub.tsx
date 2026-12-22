@@ -92,7 +92,7 @@ export function MealStudioHub({
       if (res.ok) {
         const json = await res.json();
         setScenarios((prev) => [json.scenario, ...prev]);
-        onToast("Read-only What-If scenario generated (cart unchanged).", "ok");
+        onToast("Plan preview ready. Your cart has not changed.", "ok");
       }
     } finally {
       setSimBusy(false);
@@ -108,9 +108,9 @@ export function MealStudioHub({
     const json = await res.json();
     if (res.ok && json.applied) {
       onCartUpdated(json.cart);
-      onToast("Scenario applied to cart after live safety revalidation!", "ok");
+      onToast("Added this plan to your cart!", "ok");
     } else {
-      onToast(json.error || "Could not apply scenario", "error");
+      onToast(json.error || "Could not apply this plan.", "error");
     }
   }
 
@@ -157,10 +157,10 @@ export function MealStudioHub({
     <div className="space-y-4">
       <div className="flex flex-wrap gap-2">
         {[
-          { k: "rag_budget_group", label: "RAG, Budget & Group", icon: Users },
-          { k: "imagine", label: "What-If Lab (GenieImagine)", icon: FlaskConical },
-          { k: "planner", label: "Daily & Weekly Planner", icon: Calendar },
-          { k: "pantry", label: "Pantry & Recipes", icon: ChefHat },
+          { k: "rag_budget_group", label: "Search, Budget & Group", icon: Users },
+          { k: "imagine", label: "What-If Planner", icon: FlaskConical },
+          { k: "planner", label: "Meal Calendar", icon: Calendar },
+          { k: "pantry", label: "My Pantry", icon: ChefHat },
         ].map((t) => {
           const Icon = t.icon;
           return (
@@ -193,9 +193,9 @@ export function MealStudioHub({
         <div className="rounded-3xl glass-panel p-5 space-y-4">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div>
-              <h3 className="text-sm font-semibold">GenieImagine — Read-Only What-If Lab</h3>
+              <h3 className="text-sm font-semibold">What-If Meal Planner</h3>
               <p className="text-xs text-stone-500 dark:text-stone-400">
-                Simulations never touch your cart until you explicitly click Apply Scenario.
+                Try different budgets and group sizes before adding anything to your cart.
               </p>
             </div>
           </div>
@@ -261,7 +261,7 @@ export function MealStudioHub({
                         : "bg-amber-100 text-amber-800"
                     }`}
                   >
-                    {s.feasible ? "FEASIBLE" : "INFEASIBLE"}
+                    {s.feasible ? "Fits budget" : "Over budget"}
                   </span>
                 </div>
                 <ul className="space-y-1 text-stone-600 dark:text-stone-300">
@@ -274,7 +274,7 @@ export function MealStudioHub({
                     onClick={() => void applyScenario(s.id)}
                     className="inline-flex items-center gap-1 rounded-xl bg-stone-900 dark:bg-white/15 px-3 py-1.5 text-[11px] font-semibold text-white hover:opacity-90"
                   >
-                    <Sparkles className="w-3 h-3 text-amber-400" /> Apply Scenario to Cart
+                    <Sparkles className="w-3 h-3 text-amber-400" /> Add Plan to Cart
                   </button>
                 )}
               </div>
@@ -395,7 +395,7 @@ export function MealStudioHub({
           </div>
 
           <div className="rounded-3xl glass-panel p-5 space-y-3">
-            <h3 className="text-sm font-semibold">Safe Recipe Matches</h3>
+            <h3 className="text-sm font-semibold">Recipe Ideas</h3>
             <div className="space-y-2.5">
               {recipes.map((r) => (
                 <div key={r.id} className="rounded-xl surface-readable p-3 text-xs space-y-1">
@@ -406,7 +406,7 @@ export function MealStudioHub({
                     </span>
                   </div>
                   <div className="text-[11px] text-stone-500">
-                    {r.cuisine} • {r.diet_tag} • {r.prep_mins} mins
+                    {r.cuisine} • {r.prep_mins} mins
                   </div>
                   {r.missing_ingredients.length > 0 && (
                     <div className="text-[11px] text-amber-700 dark:text-amber-300">
@@ -422,3 +422,4 @@ export function MealStudioHub({
     </div>
   );
 }
+

@@ -58,3 +58,4 @@ export function getCognitiveFeatureFlags(): CognitiveFeatureFlags {
 export function isFeatureEnabled(key: keyof CognitiveFeatureFlags): boolean {
   return getCognitiveFeatureFlags()[key];
 }
+

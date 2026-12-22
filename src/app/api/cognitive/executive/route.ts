@@ -58,3 +58,4 @@ export async function DELETE(request: Request) {
   const working = await resetWorkingMemory(user.id, url.searchParams.get("session_id") || "default");
   return NextResponse.json({ reset: true, working_memory: working });
 }
+

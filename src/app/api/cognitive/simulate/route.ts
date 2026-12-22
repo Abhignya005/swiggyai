@@ -48,3 +48,4 @@ export async function POST(request: Request) {
   const scenario = await simulateWhatIfScenario(user, parsed.data);
   return NextResponse.json({ scenario }, { status: 201 });
 }
+

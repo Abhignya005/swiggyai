@@ -37,3 +37,4 @@ export async function POST(request: Request) {
   const plan = await handleRecoveryEvent(user, parsed.data);
   return NextResponse.json({ plan }, { status: 201 });
 }
+

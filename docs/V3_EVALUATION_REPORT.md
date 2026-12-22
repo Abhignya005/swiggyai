@@ -28,3 +28,4 @@
 | `sustainability` | 30 | 30 | 100% |
 | `evidence_trust` | 60 | 60 | 100% |
 | `merchant_intelligence` | 40 | 40 | 100% |
+

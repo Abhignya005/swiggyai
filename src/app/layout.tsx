@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Twiggy Genie — Good Food. Smarter Choices.",
+  title: "Twiggy Genie — Food That Understands You",
   description:
-    "Futuristic culinary intelligence with hybrid RAG, budget & group optimization, ingredient knowledge graph, and a deterministic zero-trust safety kernel.",
+    "Discover dishes tailored to your cravings, diet, allergies, budget, and plans — order easily and track your meal live.",
 };
 
 const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('tg_theme');var d=t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.classList.add('dark');else document.documentElement.classList.remove('dark');}catch(e){}})();`;

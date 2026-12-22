@@ -233,3 +233,4 @@ export interface CognitiveResponse {
   stages: Array<{ stage: string; detail: string; latency_ms: number }>;
   latency_ms: number;
 }
+

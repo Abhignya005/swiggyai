@@ -13,3 +13,4 @@
 - **V3 Phase 9 — API & MCP Integration**: REST routes (`/api/cognitive/*`, `/api/pantry`, `/api/recipes`, `/api/meal-plans`, `/api/discovery`, `/api/sustainability`, `/api/merchant/intelligence`), SSE chat integration, and cognitive MCP tools.
 - **V3 Phase 10 — Cognitive UI/UX**: Customer shells (**Home**, **Ask Genie**, **Explore**, **Meal Studio**, **My Genie**, **Orders**, **Profile**), Merchant/Admin/Dev consoles, expanded food visuals, and glassmorphism consistency.
 - **V3 Phase 11–13 — Hardening, 1,200+ V3 Evals, Research Benchmarks & Docs**: Reproducible V3 eval suite, research ablation benchmarks (JSON + CSV), final build/typecheck, and full V3 documentation.
+

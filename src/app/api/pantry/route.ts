@@ -57,3 +57,4 @@ export async function DELETE(request: Request) {
   const deleted = await deletePantryItem(user.id, id);
   return NextResponse.json({ deleted });
 }
+

@@ -58,3 +58,4 @@ export async function discoverNovelFoods(
     safety_note: `All ${selected.length} discoveries strictly passed ${user.diet_preference} & allergen firewall.`,
   };
 }
+

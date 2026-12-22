@@ -11,3 +11,4 @@
 | **Merchant Data Poisoning** | Merchant embeds prompt injection in menu/recipe metadata | `GenieGuard` scores, quarantines (`content_quarantine`), and keeps `raw_description` off `/mcp` and customer surfaces. |
 | **Stale Scenario Application** | User applies an old `GenieImagine` scenario after prices change or restaurant closes | `applyScenario` revalidates live DB availability, prices, and guardrails and invalidates stale `checkout_leases`. |
 | **Privilege Escalation** | Public `/api/eval/token` caller tries to request `ADMIN` or `MERCHANT` | `/api/eval/token` hardcodes `is_eval_user: true` (`EVAL` role); merchant/admin endpoints check `rbac.ts`. |
+

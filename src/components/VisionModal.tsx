@@ -72,9 +72,9 @@ export function VisionModal({
           <div className="flex items-center gap-2">
             <Camera className="w-5 h-5 text-brand-500" />
             <div>
-              <h2 className="text-sm font-semibold">GenieVision — Multimodal Food Intelligence</h2>
+              <h2 className="text-sm font-semibold">Scan Food or Menu</h2>
               <p className="text-[11px] text-stone-500 dark:text-stone-400">
-                OCR & image text is fenced as untrusted data; kernel allergen checks always apply.
+                Upload a photo to find similar dishes matching your diet.
               </p>
             </div>
           </div>
@@ -120,7 +120,7 @@ export function VisionModal({
           <input
             value={hint}
             onChange={(e) => setHint(e.target.value)}
-            placeholder="Optional dish caption / OCR snippet (e.g. Paneer Tikka ₹260)..."
+            placeholder="Optional dish name or note (e.g. Paneer Tikka ₹260)..."
             className="w-full rounded-xl border border-stone-200 dark:border-white/15 bg-white/80 dark:bg-white/5 px-3 py-2"
           />
 
@@ -130,31 +130,28 @@ export function VisionModal({
             className="w-full btn-gradient rounded-xl py-2.5 font-semibold text-white inline-flex items-center justify-center gap-1.5"
           >
             <Sparkles className="w-4 h-4" />
-            {busy ? "Analyzing safely..." : "Analyze & Match Safe Menu"}
+            {busy ? "Checking photo..." : "Find Matching Dishes"}
           </button>
 
           {result && (
             <div className="rounded-2xl border border-stone-200 dark:border-white/15 p-4 space-y-2.5">
-              <div className="text-[11px] font-mono text-stone-500">
-                Provider: {result.provider} • {result.uncertainty_note}
-              </div>
               {result.security_flagged && (
                 <div className="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-500/40 p-2.5 flex items-center gap-2 text-amber-900 dark:text-amber-200">
                   <ShieldAlert className="w-4 h-4 shrink-0" />
-                  <span>GenieGuard stripped untrusted instruction patterns from OCR text.</span>
+                  <span>Unrelated text in the image was ignored.</span>
                 </div>
               )}
               <div>
-                <strong>Likely Ingredients:</strong> {result.likely_ingredients.join(", ")}
+                <strong>Possible Ingredients:</strong> {result.likely_ingredients.join(", ")}
               </div>
               <div className="text-red-700 dark:text-red-300 text-[11px]">
-                {result.allergen_notices[0]}
+                Photos cannot confirm hidden allergens. Always check dish details before ordering.
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {result.matching_dishes.map((d) => (
                   <div key={d.dish_id} className="rounded-xl border border-stone-200 dark:border-white/15 p-2.5">
                     <div className="font-semibold">{d.name}</div>
-                    <div className="text-[11px] text-stone-500">{d.restaurant_name} · ₹{d.price_inr} · {d.diet_tag}</div>
+                    <div className="text-[11px] text-stone-500">{d.restaurant_name} · ₹{d.price_inr}</div>
                   </div>
                 ))}
               </div>
@@ -165,3 +162,4 @@ export function VisionModal({
     </div>
   );
 }
+

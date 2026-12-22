@@ -214,3 +214,4 @@ export function deliberateWithCouncil(
   candidates.sort((a, b) => b.total_score - a.total_score);
   return { candidates, proposals };
 }
+

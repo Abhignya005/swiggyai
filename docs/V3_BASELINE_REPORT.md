@@ -25,3 +25,4 @@
 ## Audit Findings Addressed in V3
 1. `docs/FEATURE_MATRIX.md` had stale `NOT STARTED` rows despite V2 features being implemented — updated to match verified reality.
 2. Cognitive capabilities will be built cleanly under `src/lib/cognitive/` with server-side feature flags (`src/lib/cognitive/policies/feature-flags.ts`), additive migration `db/migrations/002_v3_cognitive.sql`, and strict user-ID isolation.
+

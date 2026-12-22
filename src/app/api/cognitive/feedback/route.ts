@@ -35,3 +35,4 @@ export async function POST(request: Request) {
   const result = await submitFoodFeedback({ user_id: user.id, ...parsed.data });
   return NextResponse.json(result, { status: result.saved ? 201 : 200 });
 }
+

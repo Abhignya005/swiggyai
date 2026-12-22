@@ -57,3 +57,4 @@ export async function DELETE(request: Request) {
   const profile = await resetTasteProfile(user.id);
   return NextResponse.json({ reset: true, profile });
 }
+

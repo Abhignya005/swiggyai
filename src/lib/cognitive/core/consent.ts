@@ -125,3 +125,4 @@ export async function isConsentGranted(
   const consent = await getUserConsent(userId);
   return Boolean(consent[scope]);
 }
+

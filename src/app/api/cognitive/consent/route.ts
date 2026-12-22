@@ -37,3 +37,4 @@ export async function PATCH(request: Request) {
   const consent = await updateUserConsent(user.id, parsed.data);
   return NextResponse.json({ consent });
 }
+

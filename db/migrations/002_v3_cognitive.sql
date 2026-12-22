@@ -275,3 +275,4 @@ CREATE TABLE IF NOT EXISTS merchant_demand_aggregates (
   updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_merch_agg_rest ON merchant_demand_aggregates(restaurant_id, metric_type);
+

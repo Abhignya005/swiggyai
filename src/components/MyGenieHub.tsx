@@ -150,7 +150,7 @@ export function MyGenieHub({
     });
     if (res.ok) {
       setTaste((await res.json()).profile);
-      onToast("Taste Twin updated (hard diet/allergen rules unchanged).", "ok");
+      onToast("Taste preferences saved.", "ok");
     }
   }
 
@@ -164,11 +164,10 @@ export function MyGenieHub({
     if (res.ok) {
       setMemTitle("");
       setMemContent("");
-      onToast("Cognitive memory stored safely.", "ok");
+      onToast("Note saved.", "ok");
       void refresh();
     } else {
-      const err = await res.json();
-      onToast(err.error || "Memory blocked by GenieGuard", "error");
+      onToast("Could not save that note. Please try simpler text.", "error");
     }
   }
 
@@ -198,11 +197,11 @@ export function MyGenieHub({
     <div className="space-y-4">
       <div className="flex flex-wrap gap-2">
         {[
-          { k: "taste", label: "GenieMind Taste Twin", icon: Sparkles },
-          { k: "memory", label: "Memory Palace (6 Types)", icon: Brain },
-          { k: "routines", label: "Routines & Curiosity", icon: Compass },
-          { k: "analytics", label: "Spending Analytics", icon: BarChart3 },
-          { k: "consent", label: "Privacy & Consent", icon: Lock },
+          { k: "taste", label: "Taste Profile", icon: Sparkles },
+          { k: "memory", label: "Food Memories", icon: Brain },
+          { k: "routines", label: "Routines & Ideas", icon: Compass },
+          { k: "analytics", label: "Spending", icon: BarChart3 },
+          { k: "consent", label: "Privacy", icon: Lock },
         ].map((t) => {
           const Icon = t.icon;
           return (
@@ -227,7 +226,7 @@ export function MyGenieHub({
           <div className="lg:col-span-5 rounded-3xl glass-panel p-5 space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold text-stone-900 dark:text-[#FFF8F0]">
-                Digital Taste Twin (v{taste.version})
+                Your Taste Profile
               </h3>
               <button
                 onClick={async () => {
@@ -237,7 +236,7 @@ export function MyGenieHub({
                   });
                   if (res.ok) {
                     setTaste((await res.json()).profile);
-                    onToast("Taste Twin reset.", "ok");
+                    onToast("Taste profile reset.", "ok");
                   }
                 }}
                 className="text-[11px] text-red-600 dark:text-red-400 hover:underline inline-flex items-center gap-1"
@@ -247,13 +246,13 @@ export function MyGenieHub({
             </div>
             <TasteRadarSvg profile={taste} />
             <div className="text-[11px] text-stone-500 dark:text-stone-400 text-center">
-              Confidence: {(taste.confidence * 100).toFixed(0)}% • Comfort Budget: ₹{taste.budget_comfort_inr}
+              Comfort Budget: ₹{taste.budget_comfort_inr}
             </div>
           </div>
 
           <div className="lg:col-span-7 rounded-3xl glass-panel p-5 space-y-4">
             <h3 className="text-sm font-semibold text-stone-900 dark:text-[#FFF8F0]">
-              Adjust Soft Preferences (Never Overrides Diet/Allergens)
+              Adjust Your Preferences
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               {(
@@ -291,13 +290,13 @@ export function MyGenieHub({
         <div className="rounded-3xl glass-panel p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-stone-900 dark:text-[#FFF8F0]">
-              Human-Inspired Memory Palace ({memories.length} records)
+              Saved Food Memories ({memories.length})
             </h3>
             <button
               onClick={() => void deleteMemory()}
               className="text-xs text-red-600 dark:text-red-400 hover:underline"
             >
-              Clear All Memories
+              Clear All
             </button>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
@@ -306,11 +305,11 @@ export function MyGenieHub({
               onChange={(e) => setMemType(e.target.value as MemoryType)}
               className="rounded-xl border border-stone-200 dark:border-white/15 bg-white/80 dark:bg-white/5 px-3 py-2 text-xs"
             >
-              <option value="EPISODIC">EPISODIC (Experience)</option>
-              <option value="SEMANTIC">SEMANTIC (Fact)</option>
-              <option value="PROCEDURAL">PROCEDURAL (Routine)</option>
-              <option value="NEGATIVE">NEGATIVE (Dislike)</option>
-              <option value="PROSPECTIVE">PROSPECTIVE (Reminder)</option>
+              <option value="EPISODIC">Past Meal</option>
+              <option value="SEMANTIC">Preference</option>
+              <option value="PROCEDURAL">Habit</option>
+              <option value="NEGATIVE">Dislike</option>
+              <option value="PROSPECTIVE">Reminder</option>
             </select>
             <input
               value={memTitle}
@@ -328,14 +327,14 @@ export function MyGenieHub({
               onClick={() => void addMemory()}
               className="inline-flex items-center justify-center gap-1 rounded-xl btn-gradient px-3 py-2 text-xs font-semibold text-white"
             >
-              <Plus className="w-3.5 h-3.5" /> Store Memory
+              <Plus className="w-3.5 h-3.5" /> Save Memory
             </button>
           </div>
           <div className="flex gap-2">
             <input
               value={memQuery}
               onChange={(e) => setMemQuery(e.target.value)}
-              placeholder="Semantic search memories..."
+              placeholder="Search your saved memories..."
               className="flex-1 rounded-xl border border-stone-200 dark:border-white/15 bg-white/80 dark:bg-white/5 px-3 py-2 text-xs"
             />
             <button
@@ -370,7 +369,7 @@ export function MyGenieHub({
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="rounded-3xl glass-panel p-5 space-y-3">
             <h3 className="text-sm font-semibold flex items-center gap-2">
-              <Clock className="w-4 h-4 text-brand-500" /> GeniePredict Routines
+              <Clock className="w-4 h-4 text-brand-500" /> Your Routines
             </h3>
             <p className="text-xs text-stone-500 dark:text-stone-400">{routinesData?.note}</p>
             <div className="space-y-2">
@@ -378,9 +377,9 @@ export function MyGenieHub({
                 <div key={r.id} className="rounded-xl surface-readable p-3 text-xs flex justify-between">
                   <div>
                     <div className="font-semibold">{r.label}</div>
-                    <div className="text-[11px] text-stone-500">{r.meal_slot} • Evidence: {r.evidence_count}</div>
+                    <div className="text-[11px] text-stone-500">{r.meal_slot.toLowerCase()} · {r.evidence_count} orders</div>
                   </div>
-                  <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                  <span className="font-bold text-emerald-700 dark:text-emerald-400">
                     ₹{r.typical_budget_inr}
                   </span>
                 </div>
@@ -390,7 +389,7 @@ export function MyGenieHub({
 
           <div className="rounded-3xl glass-panel p-5 space-y-3">
             <h3 className="text-sm font-semibold flex items-center gap-2">
-              <Eye className="w-4 h-4 text-brand-500" /> GenieDiscover ({discoverData?.mode})
+              <Eye className="w-4 h-4 text-brand-500" /> Try Something New
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {discoverData?.recommendations.slice(0, 4).map((d) => (
@@ -463,7 +462,7 @@ export function MyGenieHub({
                 ["episodic_memory", "Episodic & Semantic Memory"],
                 ["contextual_recommendations", "Contextual Ranking"],
                 ["weather_context", "Weather Signal"],
-                ["mood_awareness", "Expressed Mood Awareness"],
+                ["mood_awareness", "Mood-Based Picks"],
                 ["image_retention", "Image Retention"],
                 ["pantry_history", "Pantry History"],
                 ["routine_recognition", "Routine Recognition"],
@@ -494,3 +493,4 @@ export function MyGenieHub({
     </div>
   );
 }
+

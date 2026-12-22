@@ -57,3 +57,4 @@ export async function PATCH(request: Request) {
   if (!updated) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   return NextResponse.json({ plan: updated });
 }
+

@@ -20,3 +20,4 @@ export async function GET(request: Request) {
   if (!report) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   return NextResponse.json({ intelligence: report });
 }
+

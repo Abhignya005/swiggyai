@@ -62,3 +62,4 @@ export async function DELETE(request: Request) {
   const res = await deleteCognitiveMemory(user.id, id);
   return NextResponse.json(res);
 }
+

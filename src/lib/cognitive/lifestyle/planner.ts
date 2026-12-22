@@ -177,3 +177,4 @@ export async function toggleMealPlanEntryLock(
   );
   return { ...plan, entries: updatedEntries, updated_at: now };
 }
+

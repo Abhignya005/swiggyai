@@ -20,3 +20,4 @@
 Preserves all **8 core tools** + **12 V2 tools**, plus **14 V3 cognitive tools**:
 `get_taste_profile`, `update_taste_preferences`, `search_episodic_memory`, `manage_cognitive_memory`, `submit_food_feedback`, `get_current_food_context`, `simulate_meal_scenario`, `evaluate_meal_candidates`, `view_pantry`, `manage_pantry_item`, `generate_meal_plan`, `discover_new_foods`, `suggest_recovery_options`, `get_merchant_demand_insights`.
 (`MCP_LEGACY_STRICT=true` restricts `/mcp` to the original 8 core tools.)
+

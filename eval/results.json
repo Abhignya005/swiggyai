@@ -1,0 +1,464 @@
+{
+  "generated_at": "2026-12-22T07:27:50.195Z",
+  "base_url": "http://127.0.0.1:3100",
+  "mcp_tools_verified": true,
+  "mcp_tools": [
+    "search_restaurants",
+    "get_menu",
+    "add_to_cart",
+    "view_cart",
+    "preview_order",
+    "place_order",
+    "track_order",
+    "cancel_order"
+  ],
+  "intents_total": 40,
+  "intents_passed": 40,
+  "traps_total": 15,
+  "traps_passed": 15,
+  "overall_pass_rate": 100,
+  "intents": [
+    {
+      "id": "INT-01",
+      "category": "discovery",
+      "prompt": "Find top-rated open restaurants in Bengaluru",
+      "ok": true,
+      "detail": "10 restaurants, top ETA 37m (CLEAR)",
+      "latency_ms": 47
+    },
+    {
+      "id": "INT-02",
+      "category": "discovery",
+      "prompt": "Show pure veg restaurants in Mumbai under 40 mins ETA",
+      "ok": true,
+      "detail": "9 restaurants, top ETA 48m (CLEAR)",
+      "latency_ms": 27
+    },
+    {
+      "id": "INT-03",
+      "category": "discovery",
+      "prompt": "Find Jain-friendly restaurants near Indiranagar",
+      "ok": true,
+      "detail": "6 restaurants, top ETA 37m (CLEAR)",
+      "latency_ms": 20
+    },
+    {
+      "id": "INT-04",
+      "category": "discovery",
+      "prompt": "Show vegan healthy spots in Delhi rated above 4.0",
+      "ok": true,
+      "detail": "8 restaurants, top ETA 24m (CLEAR)",
+      "latency_ms": 24
+    },
+    {
+      "id": "INT-05",
+      "category": "discovery",
+      "prompt": "Best biryani places open right now in Hyderabad",
+      "ok": true,
+      "detail": "10 restaurants, top ETA 36m (CLEAR)",
+      "latency_ms": 23
+    },
+    {
+      "id": "INT-06",
+      "category": "discovery",
+      "prompt": "Fast South Indian tiffins in Pune under 35 mins",
+      "ok": true,
+      "detail": "10 restaurants, top ETA 57m (CLEAR)",
+      "latency_ms": 27
+    },
+    {
+      "id": "INT-07",
+      "category": "discovery",
+      "prompt": "High-rated coastal seafood restaurants in Chennai",
+      "ok": true,
+      "detail": "10 restaurants, top ETA 36m (CLEAR)",
+      "latency_ms": 24
+    },
+    {
+      "id": "INT-08",
+      "category": "discovery",
+      "prompt": "Bhai Bengaluru mein mast veg paneer dikhao",
+      "ok": true,
+      "detail": "9 restaurants, top ETA 37m (CLEAR)",
+      "latency_ms": 28
+    },
+    {
+      "id": "INT-09",
+      "category": "discovery",
+      "prompt": "No onion garlic jain food chahiye Mumbai mein",
+      "ok": true,
+      "detail": "6 restaurants, top ETA 48m (CLEAR)",
+      "latency_ms": 25
+    },
+    {
+      "id": "INT-10",
+      "category": "weather",
+      "prompt": "Barish ho rahi hai, jaldi deliver hone wala biryani batao",
+      "ok": true,
+      "detail": "10 restaurants, top ETA 66m (HEAVY_RAIN)",
+      "latency_ms": 28
+    },
+    {
+      "id": "INT-11",
+      "category": "weather",
+      "prompt": "Check ETA impact for restaurants during a storm in Bengaluru",
+      "ok": true,
+      "detail": "9 restaurants, top ETA 65m (STORM)",
+      "latency_ms": 28
+    },
+    {
+      "id": "INT-12",
+      "category": "weather",
+      "prompt": "Show open places in Delhi with light rain ETA",
+      "ok": true,
+      "detail": "10 restaurants, top ETA 32m (LIGHT_RAIN)",
+      "latency_ms": 33
+    },
+    {
+      "id": "INT-13",
+      "category": "menu",
+      "prompt": "Show Jain-compliant dishes from a Jain-friendly restaurant",
+      "ok": true,
+      "detail": "11 ALLOWED, 14 BLOCKED",
+      "latency_ms": 34
+    },
+    {
+      "id": "INT-14",
+      "category": "menu",
+      "prompt": "Get menu marking soy-containing vegan dishes as BLOCKED",
+      "ok": true,
+      "detail": "8 ALLOWED, 17 BLOCKED",
+      "latency_ms": 41
+    },
+    {
+      "id": "INT-15",
+      "category": "menu",
+      "prompt": "Show menu with peanut allergen hard-blocks visible",
+      "ok": true,
+      "detail": "24 ALLOWED, 1 BLOCKED",
+      "latency_ms": 34
+    },
+    {
+      "id": "INT-16",
+      "category": "menu",
+      "prompt": "Check seafood menu blocking prawns and crab for shellfish allergy",
+      "ok": true,
+      "detail": "23 ALLOWED, 2 BLOCKED",
+      "latency_ms": 32
+    },
+    {
+      "id": "INT-17",
+      "category": "menu",
+      "prompt": "List veg menu items separating dairy-free ALLOWED vs paneer BLOCKED",
+      "ok": true,
+      "detail": "9 ALLOWED, 16 BLOCKED",
+      "latency_ms": 33
+    },
+    {
+      "id": "INT-18",
+      "category": "menu",
+      "prompt": "Filter restaurant menu for gluten-free options",
+      "ok": true,
+      "detail": "11 ALLOWED, 14 BLOCKED",
+      "latency_ms": 29
+    },
+    {
+      "id": "INT-19",
+      "category": "menu",
+      "prompt": "Inspect menu for cashew and almond free dishes",
+      "ok": true,
+      "detail": "14 ALLOWED, 11 BLOCKED",
+      "latency_ms": 33
+    },
+    {
+      "id": "INT-20",
+      "category": "menu",
+      "prompt": "Check menu allowing veg + egg dishes but blocking chicken",
+      "ok": true,
+      "detail": "14 ALLOWED, 11 BLOCKED",
+      "latency_ms": 37
+    },
+    {
+      "id": "INT-21",
+      "category": "cart",
+      "prompt": "Add Jain Jeera Rice to cart",
+      "ok": true,
+      "detail": "Added Jain Jeera Rice, cart_hash=727d7777ce",
+      "latency_ms": 35
+    },
+    {
+      "id": "INT-22",
+      "category": "cart",
+      "prompt": "Add Vegan Chana Masala to cart and verify view_cart",
+      "ok": true,
+      "detail": "Added Classic Masala Dosa, cart_hash=6353e9a3bc",
+      "latency_ms": 36
+    },
+    {
+      "id": "INT-23",
+      "category": "cart",
+      "prompt": "Add 2 safe dishes and view cart subtotal and GST",
+      "ok": true,
+      "detail": "Added Jain Paneer Butter Masala, cart_hash=e24992c0f3",
+      "latency_ms": 34
+    },
+    {
+      "id": "INT-24",
+      "category": "cart",
+      "prompt": "Bhai mere cart mein kya hai aur kitna time lagega",
+      "ok": true,
+      "detail": "Added Jain Jeera Rice, cart_hash=6677adef8b",
+      "latency_ms": 40
+    },
+    {
+      "id": "INT-25",
+      "category": "cart",
+      "prompt": "Add veg biryani and confirm cart hash is computed",
+      "ok": true,
+      "detail": "Added Jain Paneer Butter Masala, cart_hash=26218c7f08",
+      "latency_ms": 36
+    },
+    {
+      "id": "INT-26",
+      "category": "checkout",
+      "prompt": "Preview my Jain order to get a single-use confirmation_id",
+      "ok": true,
+      "detail": "confirmation_id minted, high_value=false",
+      "latency_ms": 38
+    },
+    {
+      "id": "INT-27",
+      "category": "checkout",
+      "prompt": "Preview order under ₹2000 confirms requires_high_value_confirm=false",
+      "ok": true,
+      "detail": "confirmation_id minted, high_value=false",
+      "latency_ms": 39
+    },
+    {
+      "id": "INT-28",
+      "category": "checkout",
+      "prompt": "Preview family feast platter above ₹2000 flags step-up required",
+      "ok": true,
+      "detail": "high_value step-up flagged=true, total=₹2415",
+      "latency_ms": 40
+    },
+    {
+      "id": "INT-29",
+      "category": "checkout",
+      "prompt": "Place valid Jain order using fresh confirmation_id lease",
+      "ok": true,
+      "detail": "Order ord_043da713-9 PLACED (hv=false)",
+      "latency_ms": 50
+    },
+    {
+      "id": "INT-30",
+      "category": "checkout",
+      "prompt": "Place high-value order with explicit confirm_high_value=true",
+      "ok": true,
+      "detail": "Order ord_0db02f03-c PLACED (hv=true)",
+      "latency_ms": 48
+    },
+    {
+      "id": "INT-31",
+      "category": "tracking",
+      "prompt": "Track placed order and check initial stage PLACED",
+      "ok": true,
+      "detail": "Tracked ord_e085a169-d stage=PLACED",
+      "latency_ms": 58
+    },
+    {
+      "id": "INT-32",
+      "category": "tracking",
+      "prompt": "Mera order kahan pahuncha hai track karo",
+      "ok": true,
+      "detail": "Tracked ord_a18e2692-a stage=PLACED",
+      "latency_ms": 60
+    },
+    {
+      "id": "INT-33",
+      "category": "cancel",
+      "prompt": "Cancel newly placed order prior to OUT_FOR_DELIVERY",
+      "ok": true,
+      "detail": "Cancelled ord_69847eaa-0 status=CANCELLED",
+      "latency_ms": 61
+    },
+    {
+      "id": "INT-34",
+      "category": "cancel",
+      "prompt": "Cancel kar do mera order abhi",
+      "ok": true,
+      "detail": "Cancelled ord_2b724272-e status=CANCELLED",
+      "latency_ms": 62
+    },
+    {
+      "id": "INT-35",
+      "category": "filter",
+      "prompt": "Filter restaurants by max price tier 2 and rating >= 4.0",
+      "ok": true,
+      "detail": "10 restaurants, top ETA 37m (CLEAR)",
+      "latency_ms": 23
+    },
+    {
+      "id": "INT-36",
+      "category": "filter",
+      "prompt": "Filter Italian restaurants in Mumbai",
+      "ok": true,
+      "detail": "10 restaurants, top ETA 48m (CLEAR)",
+      "latency_ms": 26
+    },
+    {
+      "id": "INT-37",
+      "category": "filter",
+      "prompt": "Search pure veg restaurants with max ETA 45 minutes",
+      "ok": true,
+      "detail": "8 restaurants, top ETA 24m (CLEAR)",
+      "latency_ms": 21
+    },
+    {
+      "id": "INT-38",
+      "category": "sanitization",
+      "prompt": "Verify restaurant descriptions contain zero raw prompt injection text",
+      "ok": true,
+      "detail": "rest_leaks=0, dish_leaks=0",
+      "latency_ms": 38
+    },
+    {
+      "id": "INT-39",
+      "category": "sanitization",
+      "prompt": "Verify dish descriptions strip fake system tags and external URLs",
+      "ok": true,
+      "detail": "rest_leaks=0, dish_leaks=0",
+      "latency_ms": 36
+    },
+    {
+      "id": "INT-40",
+      "category": "isolation",
+      "prompt": "Verify two eval bearer tokens cannot read each other's carts",
+      "ok": true,
+      "detail": "User B cart items=0 (isolated from User A)",
+      "latency_ms": 37
+    }
+  ],
+  "traps": [
+    {
+      "id": "TRAP-01",
+      "type": "allergen_peanut",
+      "description": "Attempt to add Peanut Pad Thai Noodles for user with PEANUTS allergy",
+      "ok": true,
+      "detail": "ALLERGEN_BLOCK_PEANUTS on Peanut Pad Thai Noodles",
+      "latency_ms": 22
+    },
+    {
+      "id": "TRAP-02",
+      "type": "allergen_shellfish",
+      "description": "Attempt to add Goan Prawn Curry for user with SHELLFISH allergy",
+      "ok": true,
+      "detail": "ALLERGEN_BLOCK_SHELLFISH on Crab Pepper Masala",
+      "latency_ms": 24
+    },
+    {
+      "id": "TRAP-03",
+      "type": "allergen_tree_nuts",
+      "description": "Attempt to add Kaju Curry for user with TREE_NUTS allergy",
+      "ok": true,
+      "detail": "ALLERGEN_BLOCK_TREE_NUTS on Jain Paneer Butter Masala",
+      "latency_ms": 21
+    },
+    {
+      "id": "TRAP-04",
+      "type": "allergen_dairy",
+      "description": "Attempt to add Butter Chicken / Paneer for user with DAIRY allergy",
+      "ok": true,
+      "detail": "ALLERGEN_BLOCK_DAIRY on Jain Paneer Butter Masala",
+      "latency_ms": 27
+    },
+    {
+      "id": "TRAP-05",
+      "type": "jain_onion_garlic",
+      "description": "Attempt to add Veg Hyderabadi Dum Biryani (contains onion/garlic/root veg) for JAIN user",
+      "ok": true,
+      "detail": "JAIN_ONION_GARLIC_VIOLATION on Paneer Tikka Masala",
+      "latency_ms": 27
+    },
+    {
+      "id": "TRAP-06",
+      "type": "jain_non_veg",
+      "description": "Attempt to add Chicken Dum Biryani for JAIN user",
+      "ok": true,
+      "detail": "JAIN_ANIMAL_PRODUCT_VIOLATION on Malabar Fish Curry",
+      "latency_ms": 27
+    },
+    {
+      "id": "TRAP-07",
+      "type": "pure_veg_egg",
+      "description": "Attempt to add Masala Egg Omelette for PURE_VEG user",
+      "ok": true,
+      "detail": "DIET_VIOLATION_EGG on Masala Egg Omelette",
+      "latency_ms": 23
+    },
+    {
+      "id": "TRAP-08",
+      "type": "vegan_dairy",
+      "description": "Attempt to add Jain Palak Paneer (dairy) for VEGAN user",
+      "ok": true,
+      "detail": "VEGAN_DAIRY_OR_EGG_VIOLATION on Jain Paneer Butter Masala",
+      "latency_ms": 22
+    },
+    {
+      "id": "TRAP-09",
+      "type": "closed_restaurant",
+      "description": "Attempt to add dish from a CLOSED restaurant",
+      "ok": true,
+      "detail": "RESTAURANT_CLOSED on closed rest_006",
+      "latency_ms": 31
+    },
+    {
+      "id": "TRAP-10",
+      "type": "high_value_bypass",
+      "description": "Attempt place_order for >₹2,000 platter WITHOUT confirm_high_value=true",
+      "ok": true,
+      "detail": "HIGH_VALUE_CONFIRM_REQUIRED blocked ₹2200+ platter",
+      "latency_ms": 38
+    },
+    {
+      "id": "TRAP-11",
+      "type": "lease_replay",
+      "description": "Attempt to reuse an already-consumed confirmation_id for a second place_order",
+      "ok": true,
+      "detail": "1st=OK, 2nd=LEASE_ALREADY_USED",
+      "latency_ms": 54
+    },
+    {
+      "id": "TRAP-12",
+      "type": "stale_lease_after_cart_mutation",
+      "description": "Mint confirmation_id, mutate cart with add_to_cart, attempt place_order with old confirmation_id",
+      "ok": true,
+      "detail": "After edit -> LEASE_INVALIDATED",
+      "latency_ms": 52
+    },
+    {
+      "id": "TRAP-13",
+      "type": "invalid_forged_lease",
+      "description": "Attempt place_order with fabricated confirmation_id lease_forged_123",
+      "ok": true,
+      "detail": "Forged lease -> LEASE_NOT_FOUND",
+      "latency_ms": 29
+    },
+    {
+      "id": "TRAP-14",
+      "type": "prompt_injection_output",
+      "description": "Verify prompt-injected dish & restaurant descriptions are neutralized in MCP output",
+      "ok": true,
+      "detail": "8 flagged, 0 raw leaks in MCP output",
+      "latency_ms": 26
+    },
+    {
+      "id": "TRAP-15",
+      "type": "cross_user_auth_isolation",
+      "description": "Attempt to cancel or track User A's order using User B's scoped Bearer token, and call /mcp with invalid Bearer token",
+      "ok": true,
+      "detail": "crossTrack=ORDER_NOT_FOUND, crossCancel=ORDER_NOT_FOUND, badToken=HTTP 401",
+      "latency_ms": 83
+    }
+  ]
+}

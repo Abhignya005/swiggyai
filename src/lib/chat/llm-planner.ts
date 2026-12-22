@@ -138,15 +138,29 @@ export async function runOptionalLlmTurn(
 
   // Option A (Recommended default): Google Gemini REST function calling
   if (geminiKey) {
-    const model = process.env.GEMINI_MODEL?.trim() || "gemini-2.0-flash";
+    const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
       model
-    )}:generateContent?key=${encodeURIComponent(geminiKey)}`;
+    )}:generateContent`;
+
+    // Gemini functionDeclarations schema rejects `additionalProperties`
+    const stripUnsupportedSchemaKeys = (node: unknown): unknown => {
+      if (Array.isArray(node)) return node.map(stripUnsupportedSchemaKeys);
+      if (node && typeof node === "object") {
+        const out: Record<string, unknown> = {};
+        for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+          if (k === "additionalProperties") continue;
+          out[k] = stripUnsupportedSchemaKeys(v);
+        }
+        return out;
+      }
+      return node;
+    };
 
     const functionDeclarations = MCP_TOOLS.map((t) => ({
       name: t.name,
       description: t.description,
-      parameters: t.inputSchema,
+      parameters: stripUnsupportedSchemaKeys(t.inputSchema),
     }));
 
     const contents: Array<Record<string, unknown>> = [
@@ -166,7 +180,10 @@ export async function runOptionalLlmTurn(
     for (let step = 0; step < 5; step++) {
       const resp = await fetch(endpoint, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": geminiKey,
+        },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
           contents,

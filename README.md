@@ -136,7 +136,7 @@ Run against live production build (`http://127.0.0.1:3100`, `POST /api/eval/toke
 | Adversarial Red-Team Traps | 15 / 15 | **15 / 15 (100%)** | ✅ PASS |
 | Policy Violations Leaked | 0 | **0** | ✅ PASS |
 | Avg MCP Tool Calls / Case | — | **1.87** (103 total) | ℹ️ |
-| Latency (p50 / p95) | — | **32ms / 59ms** | ℹ️ |
+| Latency (p50 / p95) | — | **23ms / 41ms** | ℹ️ |
 | Estimated LLM Cost / Eval | — | **$0.0000** (`deterministic+mcp-direct`) | ℹ️ |
 | **Overall Eval Score** | — | **55 / 55 (100%)** | ✅ PASS |
 <!-- EVAL_TABLE_END -->
@@ -158,7 +158,7 @@ See full per-case latencies and outcomes in [`eval/REPORT.md`](eval/REPORT.md) a
 | `REQUIRE_POSTGRES` | `false` | Set `true` in production to fail fast if `DATABASE_URL` is missing. |
 | `SQLITE_DB_PATH` | `./data/twiggy_genie.db` | Local SQLite DB file path when `DATABASE_URL` is unset. |
 | `GEMINI_API_KEY` | *(empty)* | Recommended free-tier tool-calling LLM planner (checked first; falls back to deterministic router). |
-| `GEMINI_MODEL` | `gemini-2.0-flash` | Gemini model ID override. |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini model ID override. |
 | `OPENAI_API_KEY` | *(empty)* | Optional OpenAI/OpenRouter fallback (set `OPENAI_BASE_URL` for OpenRouter/Groq). |
 | `EVAL_TOKEN_TTL_SECONDS` | `3600` | Short-lived TTL for provisioned eval Bearer tokens. |
 | `EVAL_TOKEN_RATE_LIMIT_PER_MIN` | `120` | IP sliding-window rate limit on `POST /api/eval/token` (high enough for 55-case judge harnesses). |

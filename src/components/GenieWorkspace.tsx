@@ -231,7 +231,7 @@ export function GenieWorkspace() {
     setMessages((prev) => [...prev, userMsg, asstPlaceholder]);
 
     try {
-      const res = await fetch("/api/chat", {
+      let res = await fetch("/api/chat", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -242,6 +242,28 @@ export function GenieWorkspace() {
           active_order_id: activeOrderId,
         }),
       });
+
+      // Handle expired eval token seamlessly (e.g. tab left idle >1h)
+      if (res.status === 401) {
+        await mintFreshEvalToken({
+          diet: user?.diet_preference,
+          allergens: user?.allergens,
+          city: user?.default_city,
+        });
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === asstId
+              ? {
+                  ...m,
+                  content:
+                    "Your isolated eval session expired, so I minted a fresh Bearer token while preserving your diet & allergen profile. Please resend your message!",
+                  streaming: false,
+                }
+              : m
+          )
+        );
+        return;
+      }
 
       if (!res.ok || !res.body) {
         setMessages((prev) =>

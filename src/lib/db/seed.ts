@@ -50,6 +50,8 @@ interface SeedDish {
   created_at: string;
 }
 
+// Intentionally public, non-secret sandbox demo accounts documented in README.md.
+// Only their SHA-256 hashes are stored in bearer_tokens.
 export const DEMO_USERS: Array<{
   id: string;
   email: string;

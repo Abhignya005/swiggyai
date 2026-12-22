@@ -13,7 +13,7 @@ const DEFAULT_EVAL_TTL_SECONDS = Math.max(
 
 const RATE_LIMIT_PER_MIN = Math.max(
   5,
-  Number(process.env.EVAL_TOKEN_RATE_LIMIT_PER_MIN || 30)
+  Number(process.env.EVAL_TOKEN_RATE_LIMIT_PER_MIN || 120)
 );
 
 const evalTokenSchema = z.object({

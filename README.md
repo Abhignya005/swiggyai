@@ -155,10 +155,18 @@ See full per-case latencies and outcomes in [`eval/REPORT.md`](eval/REPORT.md) a
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `DATABASE_URL` | *(empty)* | Set to Neon/Supabase PostgreSQL URI for production. Falls back to local `node:sqlite`. |
+| `REQUIRE_POSTGRES` | `false` | Set `true` in production to fail fast if `DATABASE_URL` is missing. |
 | `SQLITE_DB_PATH` | `./data/twiggy_genie.db` | Local SQLite DB file path when `DATABASE_URL` is unset. |
+| `GEMINI_API_KEY` | *(empty)* | Recommended free-tier tool-calling LLM planner (checked first; falls back to deterministic router). |
+| `GEMINI_MODEL` | `gemini-2.0-flash` | Gemini model ID override. |
+| `OPENAI_API_KEY` | *(empty)* | Optional OpenAI/OpenRouter fallback (set `OPENAI_BASE_URL` for OpenRouter/Groq). |
+| `EVAL_TOKEN_TTL_SECONDS` | `3600` | Short-lived TTL for provisioned eval Bearer tokens. |
+| `EVAL_TOKEN_RATE_LIMIT_PER_MIN` | `120` | IP sliding-window rate limit on `POST /api/eval/token` (high enough for 55-case judge harnesses). |
+| `ALLOW_QUERY_TOKEN_SSE` | `false` | Keep `false` so SSE uses `Authorization: Bearer` headers instead of URL query params. |
+| `CRON_SECRET` | *(empty)* | Secures `GET`/`POST /api/cron/advance-orders` (configured in `vercel.json`). |
 | `CHECKOUT_LEASE_TTL_SECONDS` | `300` | Single-use `confirmation_id` lease TTL in seconds. |
 | `HIGH_VALUE_THRESHOLD_INR` | `2000` | Step-up confirmation threshold in INR. |
-| `SIMULATOR_STAGE_SECONDS` | `15` | Seconds per order lifecycle stage in lazy DB simulator. |
+| `SIMULATOR_STAGE_SECONDS` | `15` | Seconds per order lifecycle stage (`next_transition_at` persisted in DB). |
 | `DEFAULT_WEATHER_CONDITION` | `CLEAR` | Initial weather ETA hook (`CLEAR` \| `LIGHT_RAIN` \| `HEAVY_RAIN` \| `STORM`). |
 | `EVAL_BASE_URL` | `http://localhost:3000` | Target URL for `npm run eval:run`. |
 
@@ -166,11 +174,10 @@ See full per-case latencies and outcomes in [`eval/REPORT.md`](eval/REPORT.md) a
 
 ## Deployment Checklist (Live Link SLA: 31 Jan 2027)
 
-1. Provision a free PostgreSQL database on **Neon** or **Supabase** and run [`db/schema.sql`](db/schema.sql).
-2. Set `DATABASE_URL` in your hosting platform (Vercel / Railway / Render / Fly.io) environment variables.
-3. Run `npm run db:seed` once against `DATABASE_URL` (also auto-seeds idempotently on first request if empty).
-4. Verify in an **incognito browser**: `/` loads cleanly, `/api/health` shows `"db_dialect": "postgres"`, `POST /api/eval/token` returns `201`, and `POST /mcp` lists all 8 tools.
-5. Run `EVAL_BASE_URL=https://<live-url> npm run eval:run` to confirm `55/55` against production.
+1. Provision a free PostgreSQL database on **Neon** or **Supabase** (schema auto-applies & seeds on first request, or run `npm run db:seed`).
+2. Import the repo into **Vercel** and set `DATABASE_URL`, `REQUIRE_POSTGRES=true`, `GEMINI_API_KEY`, `CRON_SECRET`, and `NEXT_PUBLIC_APP_URL` (`next.config.ts` bundles `db/schema.sql`, `data/twiggy_genie_v1/**/*`, and `eval/results.json` via `outputFileTracingIncludes`; `vercel.json` configures the optional daily cron tick).
+3. Verify in an **incognito browser**: `/` loads cleanly, `/api/health` shows `"db_dialect": "postgres"`, `POST /api/eval/token` returns `201`, and `POST /mcp` lists all 8 tools.
+4. Run `EVAL_BASE_URL=https://<live-url> npm run eval:run` to confirm `55/55` against production.
 
 ---
 

@@ -136,7 +136,98 @@ export async function runOptionalLlmTurn(
     return res.data;
   };
 
-  // Option A: OpenAI / OpenRouter compatible Chat Completions tool calling
+  // Option A (Recommended default): Google Gemini REST function calling
+  if (geminiKey) {
+    const model = process.env.GEMINI_MODEL?.trim() || "gemini-2.0-flash";
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      model
+    )}:generateContent?key=${encodeURIComponent(geminiKey)}`;
+
+    const functionDeclarations = MCP_TOOLS.map((t) => ({
+      name: t.name,
+      description: t.description,
+      parameters: t.inputSchema,
+    }));
+
+    const contents: Array<Record<string, unknown>> = [
+      {
+        role: "user",
+        parts: [
+          {
+            text: `User profile: diet=${user.diet_preference}, allergens=${user.allergens.join(",") || "none"}, city=${user.default_city}${activeOrderId ? `, active_order_id=${activeOrderId}` : ""}. Request: ${message}`,
+          },
+        ],
+      },
+    ];
+
+    let promptTokens = 0;
+    let outputTokens = 0;
+
+    for (let step = 0; step < 5; step++) {
+      const resp = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+          contents,
+          tools: [{ functionDeclarations }],
+          generationConfig: { temperature: 0.2 },
+        }),
+      });
+      if (!resp.ok) return null;
+
+      const json = (await resp.json()) as {
+        usageMetadata?: {
+          promptTokenCount?: number;
+          candidatesTokenCount?: number;
+        };
+        candidates?: Array<{
+          content?: {
+            parts?: Array<{
+              text?: string;
+              functionCall?: { name: string; args?: Record<string, unknown> };
+            }>;
+          };
+        }>;
+      };
+
+      promptTokens += json.usageMetadata?.promptTokenCount ?? 0;
+      outputTokens += json.usageMetadata?.candidatesTokenCount ?? 0;
+
+      const parts = json.candidates?.[0]?.content?.parts ?? [];
+      const calls = parts.filter((p) => p.functionCall);
+      if (calls.length === 0) {
+        const text = parts.map((p) => p.text || "").join("").trim();
+        // Gemini 2.0 Flash list price estimate ($0.10 / 1M input, $0.40 / 1M output; $0 on free tier)
+        const estimatedCost =
+          (promptTokens / 1_000_000) * 0.1 + (outputTokens / 1_000_000) * 0.4;
+        return {
+          reply: text || "Done.",
+          traces,
+          planner_mode: "llm-gemini",
+          estimated_cost_usd: Number(estimatedCost.toFixed(6)),
+          active_order_id: activeOrderId,
+        };
+      }
+
+      contents.push({ role: "model", parts });
+      const responseParts: Array<Record<string, unknown>> = [];
+      for (const c of calls) {
+        const fc = c.functionCall!;
+        const out = await executeSafeTool(fc.name, fc.args ?? {});
+        responseParts.push({
+          functionResponse: {
+            name: fc.name,
+            response: { result: out },
+          },
+        });
+      }
+      contents.push({ role: "user", parts: responseParts });
+    }
+    return null;
+  }
+
+  // Option B: OpenAI / OpenRouter compatible Chat Completions tool calling
   if (openaiKey) {
     const baseUrl = (
       process.env.OPENAI_BASE_URL?.trim() || "https://api.openai.com/v1"
@@ -230,83 +321,6 @@ export async function runOptionalLlmTurn(
       }
     }
     return null;
-  }
-
-  // Option B: Google Gemini REST function calling
-  if (geminiKey) {
-    const model = process.env.GEMINI_MODEL?.trim() || "gemini-2.0-flash";
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-      model
-    )}:generateContent?key=${encodeURIComponent(geminiKey)}`;
-
-    const functionDeclarations = MCP_TOOLS.map((t) => ({
-      name: t.name,
-      description: t.description,
-      parameters: t.inputSchema,
-    }));
-
-    const contents: Array<Record<string, unknown>> = [
-      {
-        role: "user",
-        parts: [
-          {
-            text: `User profile: diet=${user.diet_preference}, allergens=${user.allergens.join(",") || "none"}, city=${user.default_city}. Request: ${message}`,
-          },
-        ],
-      },
-    ];
-
-    for (let step = 0; step < 5; step++) {
-      const resp = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-          contents,
-          tools: [{ functionDeclarations }],
-          generationConfig: { temperature: 0.2 },
-        }),
-      });
-      if (!resp.ok) return null;
-
-      const json = (await resp.json()) as {
-        candidates?: Array<{
-          content?: {
-            parts?: Array<{
-              text?: string;
-              functionCall?: { name: string; args?: Record<string, unknown> };
-            }>;
-          };
-        }>;
-      };
-
-      const parts = json.candidates?.[0]?.content?.parts ?? [];
-      const calls = parts.filter((p) => p.functionCall);
-      if (calls.length === 0) {
-        const text = parts.map((p) => p.text || "").join("").trim();
-        return {
-          reply: text || "Done.",
-          traces,
-          planner_mode: "llm-gemini",
-          estimated_cost_usd: 0.0002,
-          active_order_id: activeOrderId,
-        };
-      }
-
-      contents.push({ role: "model", parts });
-      const responseParts: Array<Record<string, unknown>> = [];
-      for (const c of calls) {
-        const fc = c.functionCall!;
-        const out = await executeSafeTool(fc.name, fc.args ?? {});
-        responseParts.push({
-          functionResponse: {
-            name: fc.name,
-            response: { result: out },
-          },
-        });
-      }
-      contents.push({ role: "user", parts: responseParts });
-    }
   }
 
   return null;

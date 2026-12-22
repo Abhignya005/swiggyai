@@ -2,6 +2,13 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   serverExternalPackages: ["pg"],
+  outputFileTracingIncludes: {
+    "/**": [
+      "./db/schema.sql",
+      "./data/twiggy_genie_v1/**/*",
+      "./eval/results.json",
+    ],
+  },
   webpack: (config, { isServer }) => {
     if (isServer) {
       config.externals = config.externals || [];
@@ -12,4 +19,3 @@ const nextConfig: NextConfig = {
 };
 
 export default nextConfig;
-

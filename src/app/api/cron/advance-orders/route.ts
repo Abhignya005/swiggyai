@@ -5,11 +5,11 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * POST /api/cron/advance-orders
- * Optional proactive cron/worker ticker for hosted deployments (Vercel Cron, Railway, etc.).
- * Requires CRON_SECRET via `x-cron-secret` or `Authorization: Bearer <secret>` when configured.
+ * GET & POST /api/cron/advance-orders
+ * Vercel Cron invokes GET with Authorization: Bearer <CRON_SECRET>.
+ * External schedulers/workers may invoke POST with x-cron-secret or Bearer header.
  */
-export async function POST(request: Request) {
+async function handleTick(request: Request) {
   const configuredSecret = process.env.CRON_SECRET?.trim();
   if (configuredSecret) {
     const headerSecret = request.headers.get("x-cron-secret");
@@ -19,7 +19,10 @@ export async function POST(request: Request) {
     }
   } else if (process.env.NODE_ENV === "production") {
     return NextResponse.json(
-      { error: "CRON_SECRET_NOT_CONFIGURED", message: "Set CRON_SECRET to enable cron ticker in production." },
+      {
+        error: "CRON_SECRET_NOT_CONFIGURED",
+        message: "Set CRON_SECRET to enable cron ticker in production.",
+      },
       { status: 503 }
     );
   }
@@ -28,3 +31,10 @@ export async function POST(request: Request) {
   return NextResponse.json({ ok: true, ...result, timestamp: new Date().toISOString() });
 }
 
+export async function GET(request: Request) {
+  return handleTick(request);
+}
+
+export async function POST(request: Request) {
+  return handleTick(request);
+}

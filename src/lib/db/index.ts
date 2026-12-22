@@ -1,0 +1,198 @@
+import fs from "node:fs";
+import path from "node:path";
+import type { Pool as PgPool, PoolClient } from "pg";
+
+export type SqlParam = string | number | boolean | null | undefined;
+
+export interface DbClient {
+  dialect: "postgres" | "sqlite";
+  all<T = Record<string, unknown>>(sql: string, params?: SqlParam[]): Promise<T[]>;
+  get<T = Record<string, unknown>>(sql: string, params?: SqlParam[]): Promise<T | null>;
+  run(sql: string, params?: SqlParam[]): Promise<{ changes: number }>;
+  exec(sql: string): Promise<void>;
+}
+
+const DEFAULT_SQLITE_PATH = path.resolve(
+  process.cwd(),
+  process.env.SQLITE_DB_PATH || "./data/twiggy_genie.db"
+);
+
+function normalizeParams(params: SqlParam[]): Array<string | number | null> {
+  return params.map((p) => {
+    if (p === undefined) return null;
+    if (typeof p === "boolean") return p ? 1 : 0;
+    return p;
+  });
+}
+
+function toPgPlaceholders(sql: string): string {
+  let idx = 0;
+  return sql.replace(/\?/g, () => `$${++idx}`);
+}
+
+interface SqliteStatement {
+  all(...params: Array<string | number | null>): unknown[];
+  get(...params: Array<string | number | null>): unknown;
+  run(...params: Array<string | number | null>): { changes: number | bigint };
+}
+
+interface SqliteDb {
+  exec(sql: string): void;
+  prepare(sql: string): SqliteStatement;
+}
+
+const globalForDb = globalThis as unknown as {
+  __twiggyPgPool?: PgPool;
+  __twiggySqliteDb?: SqliteDb;
+  __twiggySchemaInitialized?: Promise<void>;
+};
+
+function getDialect(): "postgres" | "sqlite" {
+  const url = process.env.DATABASE_URL?.trim();
+  return url && url.length > 0 ? "postgres" : "sqlite";
+}
+
+function getSqliteDb(): SqliteDb {
+  if (!globalForDb.__twiggySqliteDb) {
+    const dir = path.dirname(DEFAULT_SQLITE_PATH);
+    fs.mkdirSync(dir, { recursive: true });
+    // Load built-in node:sqlite via runtime require so bundlers leave it external
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const sqlite = require("node:sqlite") as {
+      DatabaseSync: new (filename: string) => SqliteDb;
+    };
+    const db = new sqlite.DatabaseSync(DEFAULT_SQLITE_PATH);
+    db.exec("PRAGMA journal_mode = WAL;");
+    db.exec("PRAGMA foreign_keys = ON;");
+    db.exec("PRAGMA busy_timeout = 5000;");
+    globalForDb.__twiggySqliteDb = db;
+  }
+  return globalForDb.__twiggySqliteDb;
+}
+
+async function getPgPool(): Promise<PgPool> {
+  if (!globalForDb.__twiggyPgPool) {
+    const { Pool } = await import("pg");
+    globalForDb.__twiggyPgPool = new Pool({
+      connectionString: process.env.DATABASE_URL,
+      max: 10,
+      ssl: process.env.DATABASE_URL?.includes("localhost")
+        ? undefined
+        : { rejectUnauthorized: false },
+    });
+  }
+  return globalForDb.__twiggyPgPool;
+}
+
+function createSqliteClient(db: SqliteDb): DbClient {
+  return {
+    dialect: "sqlite",
+    async all<T>(sql: string, params: SqlParam[] = []): Promise<T[]> {
+      return db.prepare(sql).all(...normalizeParams(params)) as T[];
+    },
+    async get<T>(sql: string, params: SqlParam[] = []): Promise<T | null> {
+      const row = db.prepare(sql).get(...normalizeParams(params));
+      return (row as T | undefined) ?? null;
+    },
+    async run(sql: string, params: SqlParam[] = []): Promise<{ changes: number }> {
+      const res = db.prepare(sql).run(...normalizeParams(params));
+      return { changes: Number(res.changes ?? 0) };
+    },
+    async exec(sql: string): Promise<void> {
+      db.exec(sql);
+    },
+  };
+}
+
+function createPgClient(executor: PgPool | PoolClient): DbClient {
+  return {
+    dialect: "postgres",
+    async all<T>(sql: string, params: SqlParam[] = []): Promise<T[]> {
+      const res = await executor.query(toPgPlaceholders(sql), normalizeParams(params));
+      return res.rows as T[];
+    },
+    async get<T>(sql: string, params: SqlParam[] = []): Promise<T | null> {
+      const res = await executor.query(toPgPlaceholders(sql), normalizeParams(params));
+      return (res.rows[0] as T | undefined) ?? null;
+    },
+    async run(sql: string, params: SqlParam[] = []): Promise<{ changes: number }> {
+      const res = await executor.query(toPgPlaceholders(sql), normalizeParams(params));
+      return { changes: Number(res.rowCount ?? 0) };
+    },
+    async exec(sql: string): Promise<void> {
+      await executor.query(sql);
+    },
+  };
+}
+
+export async function getDb(): Promise<DbClient> {
+  if (getDialect() === "postgres") {
+    const pool = await getPgPool();
+    return createPgClient(pool);
+  }
+  return createSqliteClient(getSqliteDb());
+}
+
+export async function withTransaction<T>(fn: (tx: DbClient) => Promise<T>): Promise<T> {
+  if (getDialect() === "postgres") {
+    const pool = await getPgPool();
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const result = await fn(createPgClient(client));
+      await client.query("COMMIT");
+      return result;
+    } catch (err) {
+      await client.query("ROLLBACK");
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  const sqlite = getSqliteDb();
+  const txClient = createSqliteClient(sqlite);
+  sqlite.exec("BEGIN IMMEDIATE;");
+  try {
+    const result = await fn(txClient);
+    sqlite.exec("COMMIT;");
+    return result;
+  } catch (err) {
+    try {
+      sqlite.exec("ROLLBACK;");
+    } catch {
+      // Ignore rollback error if transaction already closed
+    }
+    throw err;
+  }
+}
+
+export async function ensureSchema(db?: DbClient): Promise<void> {
+  const client = db ?? (await getDb());
+  const schemaPath = path.resolve(process.cwd(), "db", "schema.sql");
+  const sql = fs.readFileSync(schemaPath, "utf8");
+  await client.exec(sql);
+}
+
+export function getDbDialect(): "postgres" | "sqlite" {
+  return getDialect();
+}
+
+export async function ensureDatabaseReady(): Promise<DbClient> {
+  if (!globalForDb.__twiggySchemaInitialized) {
+    globalForDb.__twiggySchemaInitialized = (async () => {
+      const db = await getDb();
+      await ensureSchema(db);
+      const countRow = await db.get<{ cnt: number | string }>(
+        "SELECT COUNT(*) AS cnt FROM restaurants"
+      );
+      if (Number(countRow?.cnt ?? 0) === 0) {
+        const { seedDatabase } = await import("./seed");
+        await seedDatabase(db);
+      }
+    })();
+  }
+  await globalForDb.__twiggySchemaInitialized;
+  return getDb();
+}
+

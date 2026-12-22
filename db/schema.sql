@@ -146,6 +146,7 @@ CREATE TABLE IF NOT EXISTS orders (
   weather_buffer_mins INTEGER NOT NULL,
   placed_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
+  next_transition_at TEXT,
   delivered_at TEXT,
   cancelled_at TEXT,
   cancel_reason TEXT

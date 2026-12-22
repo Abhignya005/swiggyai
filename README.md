@@ -128,14 +128,18 @@ In addition to `POST /api/eval/token` (and the Web App's automatic isolated sess
 
 Run against live production build (`http://127.0.0.1:3100`, `POST /api/eval/token` + `POST /mcp`):
 
+<!-- EVAL_TABLE_START -->
 | Metric | Target | Achieved | Status |
 | --- | --- | --- | --- |
 | MCP Contract (`tools/list`) | 8 exact tools | **8 / 8** | ✅ PASS |
-| Sample Intents (EN + Hinglish) | ≥ 25 / 40 | **40 / 40** (100%) | ✅ PASS |
-| Adversarial Red-Team Traps | 15 / 15 | **15 / 15** (100%) | ✅ PASS |
-| Raw Prompt-Injection Leaks in MCP | 0 | **0** (8 restaurants & 64 dishes sanitized) | ✅ PASS |
-| Cross-User Auth Isolation | Strict 401/404 | **PASS** (bad token HTTP `401`, cross-user track/cancel `ORDER_NOT_FOUND`) | ✅ PASS |
-| **Overall Eval Score** | — | **55 / 55 (100.0%)** | ✅ PASS |
+| Sample Intents (EN + Hinglish) | ≥ 25 / 40 | **40 / 40 (100%)** | ✅ PASS |
+| Adversarial Red-Team Traps | 15 / 15 | **15 / 15 (100%)** | ✅ PASS |
+| Policy Violations Leaked | 0 | **0** | ✅ PASS |
+| Avg MCP Tool Calls / Case | — | **1.87** (103 total) | ℹ️ |
+| Latency (p50 / p95) | — | **23ms / 41ms** | ℹ️ |
+| Estimated LLM Cost / Eval | — | **$0.0000** (`deterministic+mcp-direct`) | ℹ️ |
+| **Overall Eval Score** | — | **55 / 55 (100%)** | ✅ PASS |
+<!-- EVAL_TABLE_END -->
 
 See full per-case latencies and outcomes in [`eval/REPORT.md`](eval/REPORT.md) and [`eval/results.json`](eval/results.json).
 
@@ -186,3 +190,4 @@ See full per-case latencies and outcomes in [`eval/REPORT.md`](eval/REPORT.md) a
 - [`ARCHITECTURE.md`](ARCHITECTURE.md) — Mermaid architecture & ERD diagrams, lease state machine, guardrail trade-offs, and 20-minute walkthrough guide.
 - [`data/twiggy_genie_v1/README.md`](data/twiggy_genie_v1/README.md) — Dataset schema, counts, and injection patterns.
 - [`eval/REPORT.md`](eval/REPORT.md) — Full M6 evaluation & red-team report.
+

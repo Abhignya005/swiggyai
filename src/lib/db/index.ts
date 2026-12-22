@@ -49,7 +49,14 @@ const globalForDb = globalThis as unknown as {
 
 function getDialect(): "postgres" | "sqlite" {
   const url = process.env.DATABASE_URL?.trim();
-  return url && url.length > 0 ? "postgres" : "sqlite";
+  if (url && url.length > 0) return "postgres";
+
+  if (process.env.REQUIRE_POSTGRES === "true") {
+    throw new Error(
+      "REQUIRE_POSTGRES=true is set, but DATABASE_URL is missing. Configure a Neon/Supabase Postgres connection string."
+    );
+  }
+  return "sqlite";
 }
 
 function getSqliteDb(): SqliteDb {
@@ -172,6 +179,25 @@ export async function ensureSchema(db?: DbClient): Promise<void> {
   const schemaPath = path.resolve(process.cwd(), "db", "schema.sql");
   const sql = fs.readFileSync(schemaPath, "utf8");
   await client.exec(sql);
+
+  // Safe additive migration for existing DBs created before next_transition_at existed
+  try {
+    if (client.dialect === "postgres") {
+      await client.exec(
+        `ALTER TABLE orders ADD COLUMN IF NOT EXISTS next_transition_at TEXT;`
+      );
+    } else {
+      const cols = await client.all<{ name: string }>(`PRAGMA table_info(orders)`);
+      if (!cols.some((c) => c.name === "next_transition_at")) {
+        await client.exec(`ALTER TABLE orders ADD COLUMN next_transition_at TEXT;`);
+      }
+    }
+    await client.exec(
+      `CREATE INDEX IF NOT EXISTS idx_orders_next_transition ON orders(next_transition_at);`
+    );
+  } catch {
+    // Column/index already present
+  }
 }
 
 export function getDbDialect(): "postgres" | "sqlite" {

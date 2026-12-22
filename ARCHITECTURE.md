@@ -164,7 +164,29 @@ stateDiagram-v2
 
 ---
 
-## 4. Key Files for the 20-Minute Judge Walkthrough
+## 4. Public vs. Authenticated Route Matrix & Security Hygiene
+
+| Route | Method(s) | Auth Requirement | Hygiene / Controls |
+| --- | --- | --- | --- |
+| `/` | `GET` | Public | Client mints an isolated short-lived Bearer token via `POST /api/eval/token` |
+| `/api/health` | `GET` | Public (read-only metadata) | Returns DB dialect, aggregate counts, tool names (no secrets or user data) |
+| `/api/weather` | `GET` | Public (read-only metadata) | Returns active weather ETA multiplier metadata |
+| `/api/weather` | `POST` | **Bearer required** | Prevents anonymous callers from mutating demo weather state |
+| `/api/eval/results` | `GET` | Public (read-only report) | Serves aggregate `eval/results.json` for the Eval Hub tab |
+| `/api/eval/token` | `POST` | Public (rate-limited) | Sliding-window IP rate limit (`429` + `Retry-After`), short-lived TTL (`EVAL_TOKEN_TTL_SECONDS`, default `3600s`), `Cache-Control: no-store`, `Referrer-Policy: no-referrer` |
+| `/api/cron/advance-orders` | `POST` | **`CRON_SECRET`** | Optional proactive order-stage ticker (`503` in prod if unset) |
+| `/mcp` | `GET`, `POST`, `DELETE` | **Bearer required (`401`)** | Never exposes `raw_description`; structurally fences merchant text via `description_fenced` |
+| `/api/profile`, `/api/restaurants*`, `/api/cart`, `/api/checkout/preview`, `/api/orders`, `/api/orders/[id]*`, `/api/chat`, `/api/audit` | All | **Bearer required (`401`)** | Strictly scoped by authenticated `user_id` (client `user_id` never trusted) |
+| `/api/orders/[id]/stream` | `GET` (SSE) | **Bearer header (`401`)** | Web UI uses `fetch()` SSE with `Authorization: Bearer`; `?token=` query param disabled by default (`ALLOW_QUERY_TOKEN_SSE=false`), `Referrer-Policy: no-referrer` |
+
+- **Hosted Postgres guard**: `REQUIRE_POSTGRES=true` causes startup to fail fast if `DATABASE_URL` is missing, preventing accidental SQLite usage in ephemeral serverless deployments.
+- **Deterministic `next_transition_at`**: `orders.next_transition_at` is persisted at placement and advanced inside ACID transactions on `track_order`, `cancel_order`, and optional `POST /api/cron/advance-orders`.
+- **Optional Tool-Calling LLM Planner**: [`src/lib/chat/llm-planner.ts`](src/lib/chat/llm-planner.ts) supports OpenAI/OpenRouter (`OPENAI_API_KEY`) or Gemini (`GEMINI_API_KEY`) behind the exact same `invokeMcpTool()` path, enforcing a **1-question ambiguity cap** and blocking LLM-initiated `place_order` calls without explicit user confirmation in the latest message. Deterministic EN+Hinglish routing stays active as fast zero-cost fallback.
+- **Structural Prompt-Injection Fencing**: [`src/lib/policy/sanitizer.ts`](src/lib/policy/sanitizer.ts) performs Unicode NFKC normalization, strips zero-width/bidi overrides, collapses split-line payloads, detects multilingual & base64-encoded instructions, and wraps MCP text inside `description_fenced: { untrusted_merchant_data: true, text }`.
+
+---
+
+## 5. Key Files for the 20-Minute Judge Walkthrough
 
 1. **Where `confirmation_id` & `cart_hash` live in code**:
    - Hash calculation: `computeCartHash()` in [`src/lib/policy/engine.ts`](src/lib/policy/engine.ts)

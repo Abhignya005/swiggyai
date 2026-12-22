@@ -69,6 +69,8 @@ export async function POST(request: Request) {
           active_order_id: result.active_order_id ?? null,
           weather_condition: result.weather_condition,
           trace_count: result.traces.length,
+          planner_mode: result.planner_mode,
+          estimated_cost_usd: result.estimated_cost_usd,
         });
       } catch (err) {
         send("error", {

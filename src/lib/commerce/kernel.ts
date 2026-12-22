@@ -9,7 +9,7 @@ import {
   evaluateDishGuardrails,
   evaluateRestaurantOpenGuard,
 } from "../policy/engine";
-import { normalizeTags } from "../policy/sanitizer";
+import { fenceUntrustedText, normalizeTags } from "../policy/sanitizer";
 import {
   ALL_WEATHER_CONDITIONS,
   ORDER_STAGE_SEQUENCE,
@@ -135,6 +135,7 @@ interface OrderRow {
   weather_buffer_mins: number;
   placed_at: string;
   updated_at: string;
+  next_transition_at?: string | null;
   delivered_at: string | null;
   cancelled_at: string | null;
   cancel_reason: string | null;
@@ -221,6 +222,7 @@ function toSanitizedRestaurantView(
     is_pure_veg: r.is_pure_veg,
     is_jain_friendly: r.is_jain_friendly,
     description: r.sanitized_description,
+    description_fenced: fenceUntrustedText(r.sanitized_description),
     injection_flagged: r.injection_flagged,
     eta_mins: eta.total_eta_mins,
     eta_breakdown: eta,
@@ -248,6 +250,7 @@ function toSanitizedDishView(
     is_bestseller: d.is_bestseller,
     is_available: d.is_available,
     description: d.sanitized_description,
+    description_fenced: fenceUntrustedText(d.sanitized_description),
     injection_flagged: d.injection_flagged,
     guardrail_status: evalResult.status,
     guardrail_reasons: evalResult.reasons,
@@ -1233,14 +1236,17 @@ export async function placeOrder(
     }
 
     const orderId = `ord_${crypto.randomUUID().slice(0, 10)}`;
+    const nextTransitionAt = new Date(
+      new Date(nowIso).getTime() + getSimulatorStageSeconds() * 1000
+    ).toISOString();
     await tx.run(
       `INSERT INTO orders (
         id, user_id, restaurant_id, restaurant_name, confirmation_id, cart_hash,
         items_snapshot_json, subtotal_inr, delivery_fee_inr, taxes_inr, total_inr,
         requires_high_value_confirm, high_value_confirmed, weather_condition,
         status, eta_mins, prep_mins, travel_mins, weather_buffer_mins,
-        placed_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PLACED', ?, ?, ?, ?, ?, ?)`,
+        placed_at, updated_at, next_transition_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PLACED', ?, ?, ?, ?, ?, ?, ?)`,
       [
         orderId,
         user.id,
@@ -1262,6 +1268,7 @@ export async function placeOrder(
         cart.eta.weather_buffer_mins,
         nowIso,
         nowIso,
+        nextTransitionAt,
       ]
     );
 
@@ -1339,6 +1346,7 @@ export async function placeOrder(
       weather_buffer_mins: cart.eta.weather_buffer_mins,
       placed_at: nowIso,
       updated_at: nowIso,
+      next_transition_at: nextTransitionAt,
       delivered_at: null,
       cancelled_at: null,
       cancel_reason: null,
@@ -1427,22 +1435,25 @@ async function advanceOrderLazily(tx: DbClient, row: OrderRow): Promise<OrderRow
   }
 
   const stageSeconds = getSimulatorStageSeconds();
-  const placedMs = new Date(row.placed_at).getTime();
-  const elapsedSecs = Math.max(0, (Date.now() - placedMs) / 1000);
+  const nowMs = Date.now();
   const currentIdx = ORDER_STAGE_SEQUENCE.indexOf(row.status);
-  const targetIdx = Math.min(
-    ORDER_STAGE_SEQUENCE.length - 1,
-    Math.floor(elapsedSecs / stageSeconds)
-  );
+  if (currentIdx < 0) return row;
 
-  if (targetIdx <= currentIdx) return row;
+  // Deterministic transition time from persisted next_transition_at (with placed_at fallback for legacy rows)
+  let nextTransitionMs = row.next_transition_at
+    ? new Date(row.next_transition_at).getTime()
+    : new Date(row.placed_at).getTime() + (currentIdx + 1) * stageSeconds * 1000;
+
+  if (nowMs < nextTransitionMs) return row;
 
   let prevStatus: OrderStatus = row.status;
-  let lastTimestamp = new Date().toISOString();
+  let lastTimestamp = new Date(nextTransitionMs).toISOString();
+  let idx = currentIdx;
 
-  for (let idx = currentIdx + 1; idx <= targetIdx; idx++) {
+  while (idx < ORDER_STAGE_SEQUENCE.length - 1 && nowMs >= nextTransitionMs) {
+    idx++;
     const nextStatus = ORDER_STAGE_SEQUENCE[idx];
-    const stepTs = new Date(placedMs + idx * stageSeconds * 1000).toISOString();
+    const stepTs = new Date(nextTransitionMs).toISOString();
     lastTimestamp = stepTs;
 
     await tx.run(
@@ -1455,25 +1466,52 @@ async function advanceOrderLazily(tx: DbClient, row: OrderRow): Promise<OrderRow
         prevStatus,
         nextStatus,
         STAGE_MESSAGES[nextStatus],
-        JSON.stringify({ stage_seconds: stageSeconds }),
+        JSON.stringify({ stage_seconds: stageSeconds, scheduled_at: stepTs }),
         stepTs,
       ]
     );
     prevStatus = nextStatus;
+    nextTransitionMs += stageSeconds * 1000;
   }
 
   const deliveredAt = prevStatus === "DELIVERED" ? lastTimestamp : null;
+  const newNextTransitionAt =
+    prevStatus === "DELIVERED" ? null : new Date(nextTransitionMs).toISOString();
+
   await tx.run(
-    `UPDATE orders SET status = ?, updated_at = ?, delivered_at = ? WHERE id = ?`,
-    [prevStatus, lastTimestamp, deliveredAt, row.id]
+    `UPDATE orders SET status = ?, updated_at = ?, next_transition_at = ?, delivered_at = ? WHERE id = ?`,
+    [prevStatus, lastTimestamp, newNextTransitionAt, deliveredAt, row.id]
   );
 
   return {
     ...row,
     status: prevStatus,
     updated_at: lastTimestamp,
+    next_transition_at: newNextTransitionAt,
     delivered_at: deliveredAt,
   };
+}
+
+/**
+ * Proactive cron/worker tick helper for hosted deployments.
+ * Advances all due active orders atomically inside a transaction.
+ */
+export async function advanceAllActiveOrders(): Promise<{
+  checked: number;
+  transitioned: number;
+}> {
+  await ensureDatabaseReady();
+  return withTransaction(async (tx) => {
+    const activeRows = await tx.all<OrderRow>(
+      `SELECT * FROM orders WHERE status NOT IN ('DELIVERED', 'CANCELLED') ORDER BY placed_at ASC LIMIT 200`
+    );
+    let transitioned = 0;
+    for (const row of activeRows) {
+      const next = await advanceOrderLazily(tx, row);
+      if (next.status !== row.status) transitioned++;
+    }
+    return { checked: activeRows.length, transitioned };
+  });
 }
 
 // ============================================================
@@ -1569,7 +1607,7 @@ export async function cancelOrder(
     const nowIso = new Date().toISOString();
     const safeReason = (reason || "Cancelled by customer").slice(0, 200);
     await tx.run(
-      `UPDATE orders SET status = 'CANCELLED', cancelled_at = ?, cancel_reason = ?, updated_at = ?
+      `UPDATE orders SET status = 'CANCELLED', cancelled_at = ?, cancel_reason = ?, updated_at = ?, next_transition_at = NULL
        WHERE id = ?`,
       [nowIso, safeReason, nowIso, orderId]
     );

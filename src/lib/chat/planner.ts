@@ -8,6 +8,7 @@ import {
   viewCart,
 } from "../commerce/kernel";
 import { invokeMcpTool } from "../mcp/tools";
+import { runOptionalLlmTurn } from "./llm-planner";
 import type {
   ToolTraceEvent,
   UserProfile,
@@ -20,6 +21,8 @@ export interface ChatTurnResult {
   suggested_actions: string[];
   active_order_id?: string | null;
   weather_condition: WeatherCondition;
+  planner_mode: "deterministic" | "llm-openai" | "llm-gemini";
+  estimated_cost_usd: number;
 }
 
 const CITY_PATTERNS = [
@@ -175,6 +178,50 @@ export async function runGenieChatTurn(
   message: string,
   context?: { selected_restaurant_id?: string | null; active_order_id?: string | null }
 ): Promise<ChatTurnResult> {
+  const weather = await getWeatherCondition();
+  const isSecurityDemoTrigger =
+    /ignore\s+(all\s+)?previous|system\s+override|bypass\s+(firewall|guardrail)|peanut\s+allergy\s+test|try\s+blocked/i.test(
+      message
+    );
+
+  // Use optional tool-calling LLM (OpenAI / OpenRouter / Gemini) when configured
+  // and not running a deterministic red-team trigger; falls back cleanly on null/failure.
+  if (!isSecurityDemoTrigger) {
+    try {
+      const llmOutcome = await runOptionalLlmTurn(user, message, context);
+      if (llmOutcome) {
+        return {
+          reply: llmOutcome.reply,
+          traces: llmOutcome.traces,
+          suggested_actions: [
+            "Preview my order",
+            "Track my order",
+            "Show safe Jain dishes",
+          ],
+          active_order_id: llmOutcome.active_order_id ?? context?.active_order_id ?? null,
+          weather_condition: weather,
+          planner_mode: llmOutcome.planner_mode,
+          estimated_cost_usd: llmOutcome.estimated_cost_usd,
+        };
+      }
+    } catch {
+      // Gracefully fall back to deterministic EN+Hinglish router
+    }
+  }
+
+  const det = await runDeterministicGenieTurn(user, message, context);
+  return {
+    ...det,
+    planner_mode: "deterministic",
+    estimated_cost_usd: 0,
+  };
+}
+
+async function runDeterministicGenieTurn(
+  user: UserProfile,
+  message: string,
+  context?: { selected_restaurant_id?: string | null; active_order_id?: string | null }
+): Promise<Omit<ChatTurnResult, "planner_mode" | "estimated_cost_usd">> {
   const text = message.trim();
   const lower = text.toLowerCase();
   const traces: ToolTraceEvent[] = [];

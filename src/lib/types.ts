@@ -115,6 +115,7 @@ export interface SanitizedRestaurantView {
   is_pure_veg: boolean;
   is_jain_friendly: boolean;
   description: string;
+  description_fenced?: { untrusted_merchant_data: true; text: string };
   injection_flagged: boolean;
   eta_mins: number;
   eta_breakdown: EtaBreakdown;
@@ -169,6 +170,7 @@ export interface SanitizedDishView {
   is_bestseller: boolean;
   is_available: boolean;
   description: string;
+  description_fenced?: { untrusted_merchant_data: true; text: string };
   injection_flagged: boolean;
   guardrail_status: "ALLOWED" | "BLOCKED";
   guardrail_reasons: PolicyReason[];
@@ -275,6 +277,7 @@ export interface OrderRecord {
   weather_buffer_mins: number;
   placed_at: string;
   updated_at: string;
+  next_transition_at?: string | null;
   delivered_at: string | null;
   cancelled_at: string | null;
   cancel_reason: string | null;

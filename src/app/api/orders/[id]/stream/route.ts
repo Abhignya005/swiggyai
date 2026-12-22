@@ -5,32 +5,39 @@ import { CommerceError, trackOrder } from "@/lib/commerce/kernel";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/**
- * GET /api/orders/[id]/stream — Server-Sent Events (SSE) live order tracker.
- * Accepts either Authorization: Bearer <token> OR ?token=<token> (for browser EventSource).
- */
 export async function GET(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   const sp = new URL(request.url).searchParams;
+  const allowQueryToken = process.env.ALLOW_QUERY_TOKEN_SSE === "true";
   const authHeader =
     request.headers.get("authorization") ||
-    (sp.get("token") ? `Bearer ${sp.get("token")}` : null);
+    (allowQueryToken && sp.get("token") ? `Bearer ${sp.get("token")}` : null);
 
   const user = await authenticateBearerToken(authHeader);
   if (!user) {
-    return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+    return NextResponse.json(
+      {
+        error: "UNAUTHORIZED",
+        message: allowQueryToken
+          ? "Missing or invalid Bearer token."
+          : "Pass Authorization: Bearer <token> header (query ?token= is disabled for token hygiene).",
+      },
+      { status: 401, headers: { "Referrer-Policy": "no-referrer" } }
+    );
   }
 
   const { id } = await context.params;
 
   try {
-    // Verify order ownership before opening SSE stream
     await trackOrder(user, id);
   } catch (err) {
     if (err instanceof CommerceError) {
-      return NextResponse.json({ error: err.code, message: err.message }, { status: err.httpStatus });
+      return NextResponse.json(
+        { error: err.code, message: err.message },
+        { status: err.httpStatus }
+      );
     }
     throw err;
   }
@@ -100,10 +107,10 @@ export async function GET(
     status: 200,
     headers: {
       "Content-Type": "text/event-stream; charset=utf-8",
-      "Cache-Control": "no-cache, no-transform",
+      "Cache-Control": "no-store, no-transform",
       Connection: "keep-alive",
+      "Referrer-Policy": "no-referrer",
       "X-Accel-Buffering": "no",
     },
   });
 }
-

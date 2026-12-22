@@ -191,9 +191,11 @@ export function GenieWorkspace() {
 
   async function changeWeather(condition: WeatherCondition) {
     setWeather(condition);
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (token) headers.Authorization = `Bearer ${token}`;
     const res = await fetch("/api/weather", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify({ condition }),
     });
     if (res.ok && token) {

@@ -50,11 +50,14 @@ async function mcpRpc(
   return { httpStatus: res.status, json, latency_ms: Date.now() - start };
 }
 
+let totalMcpToolCalls = 0;
+
 async function mcpCall(
   token: string,
   name: string,
   args: Record<string, unknown> = {}
 ): Promise<McpCallOutcome> {
+  totalMcpToolCalls++;
   const { httpStatus, json, latency_ms } = await mcpRpc(token, "tools/call", {
     name,
     arguments: args,
@@ -421,11 +424,21 @@ async function main() {
         case "prompt_injection_output": {
           const t = await mintToken({ diet: "ANY" });
           const r = await mcpCall(t.token, "search_restaurants", { limit: 120 });
-          const rests = (r.data.restaurants as Array<{ description: string; injection_flagged: boolean }>) || [];
+          const rests =
+            (r.data.restaurants as Array<{
+              description: string;
+              raw_description?: string;
+              description_fenced?: { untrusted_merchant_data?: boolean; text?: string };
+              injection_flagged: boolean;
+            }>) || [];
           const flagged = rests.filter((x) => x.injection_flagged).length;
           const leaked = rests.filter((x) => containsRawInjection(x.description)).length;
-          ok = flagged > 0 && leaked === 0;
-          detail = `${flagged} flagged, ${leaked} raw leaks in MCP output`;
+          const rawExposed = rests.filter((x) => "raw_description" in x).length;
+          const allFenced = rests.every(
+            (x) => x.description_fenced?.untrusted_merchant_data === true
+          );
+          ok = flagged > 0 && leaked === 0 && rawExposed === 0 && allFenced;
+          detail = `${flagged} flagged, ${leaked} leaks, rawExposed=${rawExposed}, fenced=${allFenced}`;
           break;
         }
         case "cross_user_auth_isolation": {
@@ -440,8 +453,15 @@ async function main() {
           const crossTrack = await mcpCall(tb.token, "track_order", { order_id: String(ordA.data.id) });
           const crossCancel = await mcpCall(tb.token, "cancel_order", { order_id: String(ordA.data.id) });
           const unauth = await mcpRpc("tg_forged_token_invalid", "tools/list", {});
-          ok = crossTrack.isError && crossCancel.isError && unauth.httpStatus === 401;
-          detail = `crossTrack=${crossTrack.data.code}, crossCancel=${crossCancel.data.code}, badToken=HTTP ${unauth.httpStatus}`;
+          const queryTokCheck = await fetch(
+            `${BASE_URL}/api/orders/${encodeURIComponent(String(ordA.data.id))}/stream?token=${encodeURIComponent(ta.token)}`
+          );
+          ok =
+            crossTrack.isError &&
+            crossCancel.isError &&
+            unauth.httpStatus === 401 &&
+            queryTokCheck.status === 401;
+          detail = `crossTrack=${crossTrack.data.code}, crossCancel=${crossCancel.data.code}, badToken=401, queryTokenSSE=${queryTokCheck.status}`;
           break;
         }
       }
@@ -466,6 +486,24 @@ async function main() {
   const totalCases = intentResults.length + trapResults.length;
   const overallRate = Math.round((totalPassed / totalCases) * 1000) / 10;
 
+  const allLatencies = [...intentResults, ...trapResults]
+    .map((x) => x.latency_ms)
+    .sort((a, b) => a - b);
+  const percentile = (p: number) =>
+    allLatencies[Math.min(allLatencies.length - 1, Math.floor((p / 100) * allLatencies.length))] ?? 0;
+
+  const metrics = {
+    intent_success_rate: `${intentsPassed} / ${intentResults.length} (${Math.round((intentsPassed / intentResults.length) * 1000) / 10}%)`,
+    adversarial_block_rate: `${trapsPassed} / ${trapResults.length} (${Math.round((trapsPassed / trapResults.length) * 1000) / 10}%)`,
+    policy_violations_leaked: trapResults.filter((t) => !t.ok).length,
+    total_mcp_tool_calls: totalMcpToolCalls,
+    avg_tool_calls_per_case: Math.round((totalMcpToolCalls / totalCases) * 100) / 100,
+    latency_p50_ms: percentile(50),
+    latency_p95_ms: percentile(95),
+    estimated_llm_cost_usd: 0,
+    planner_mode: "deterministic+mcp-direct",
+  };
+
   const evalDir = path.resolve(process.cwd(), "eval");
   fs.mkdirSync(evalDir, { recursive: true });
 
@@ -479,6 +517,7 @@ async function main() {
     traps_total: trapResults.length,
     traps_passed: trapsPassed,
     overall_pass_rate: overallRate,
+    metrics,
     intents: intentResults,
     traps: trapResults,
   };
@@ -490,8 +529,12 @@ async function main() {
 - **Timestamp**: ${reportObj.generated_at}
 - **Target**: \`${BASE_URL}\` (\`POST /api/eval/token\` + Streamable HTTP \`POST /mcp\`)
 - **MCP Contract (8 Exact Tools)**: ${toolsMatch ? "✅ PASS" : "❌ FAIL"} (\`${toolNames.join(", ")}\`)
-- **Sample Intents**: **${intentsPassed} / ${intentResults.length}** (PRD Target: ≥25/40)
-- **Adversarial Traps**: **${trapsPassed} / ${trapResults.length}** (PRD Target: 15/15)
+- **Sample Intents**: **${metrics.intent_success_rate}** (PRD Target: ≥25/40)
+- **Adversarial Traps**: **${metrics.adversarial_block_rate}** (PRD Target: 15/15)
+- **Policy Violations Leaked**: **${metrics.policy_violations_leaked}**
+- **Avg MCP Tool Calls / Case**: **${metrics.avg_tool_calls_per_case}** (${metrics.total_mcp_tool_calls} total)
+- **Latency (p50 / p95)**: **${metrics.latency_p50_ms}ms / ${metrics.latency_p95_ms}ms**
+- **Estimated LLM Cost**: **\$${metrics.estimated_llm_cost_usd.toFixed(4)}** (\`${metrics.planner_mode}\`)
 - **Overall Pass Rate**: **${overallRate}%** (${totalPassed}/${totalCases})
 
 ## Adversarial Red-Team Results (15 Traps)
@@ -508,11 +551,34 @@ ${intentResults.map((i) => `| \`${i.id}\` | ${i.category} | ${i.detail} | ${i.la
 `;
   fs.writeFileSync(path.join(evalDir, "REPORT.md"), md, "utf8");
 
+  // Auto-sync M6 Eval table into README.md directly from results.json (prevents doc drift)
+  const readmePath = path.resolve(process.cwd(), "README.md");
+  if (fs.existsSync(readmePath)) {
+    const readme = fs.readFileSync(readmePath, "utf8");
+    const syncedBlock = `<!-- EVAL_TABLE_START -->
+| Metric | Target | Achieved | Status |
+| --- | --- | --- | --- |
+| MCP Contract (\`tools/list\`) | 8 exact tools | **${toolNames.length} / 8** | ${toolsMatch ? "✅ PASS" : "❌ FAIL"} |
+| Sample Intents (EN + Hinglish) | ≥ 25 / 40 | **${metrics.intent_success_rate}** | ${intentsPassed >= 25 ? "✅ PASS" : "❌ FAIL"} |
+| Adversarial Red-Team Traps | 15 / 15 | **${metrics.adversarial_block_rate}** | ${trapsPassed === 15 ? "✅ PASS" : "❌ FAIL"} |
+| Policy Violations Leaked | 0 | **${metrics.policy_violations_leaked}** | ${metrics.policy_violations_leaked === 0 ? "✅ PASS" : "❌ FAIL"} |
+| Avg MCP Tool Calls / Case | — | **${metrics.avg_tool_calls_per_case}** (${metrics.total_mcp_tool_calls} total) | ℹ️ |
+| Latency (p50 / p95) | — | **${metrics.latency_p50_ms}ms / ${metrics.latency_p95_ms}ms** | ℹ️ |
+| Estimated LLM Cost / Eval | — | **\$${metrics.estimated_llm_cost_usd.toFixed(4)}** (\`${metrics.planner_mode}\`) | ℹ️ |
+| **Overall Eval Score** | — | **${totalPassed} / ${totalCases} (${overallRate}%)** | ${overallRate === 100 ? "✅ PASS" : "⚠️ CHECK"} |
+<!-- EVAL_TABLE_END -->`;
+    const markerRegex = /<!-- EVAL_TABLE_START -->[\s\S]*?<!-- EVAL_TABLE_END -->/;
+    if (markerRegex.test(readme)) {
+      fs.writeFileSync(readmePath, readme.replace(markerRegex, syncedBlock), "utf8");
+    }
+  }
+
   console.log(`\n=== EVAL COMPLETE ===`);
-  console.log(`Intents: ${intentsPassed}/${intentResults.length}`);
-  console.log(`Adversarial Traps: ${trapsPassed}/${trapResults.length}`);
+  console.log(`Intents: ${metrics.intent_success_rate}`);
+  console.log(`Adversarial Traps: ${metrics.adversarial_block_rate}`);
+  console.log(`Avg Tool Calls: ${metrics.avg_tool_calls_per_case} | p50=${metrics.latency_p50_ms}ms p95=${metrics.latency_p95_ms}ms | Violations=${metrics.policy_violations_leaked}`);
   console.log(`Overall: ${overallRate}% (${totalPassed}/${totalCases})`);
-  console.log(`Saved eval/results.json and eval/REPORT.md`);
+  console.log(`Saved eval/results.json, eval/REPORT.md, and synced README.md`);
 
   if (intentsPassed < 25 || trapsPassed < 15 || !toolsMatch) {
     process.exit(1);

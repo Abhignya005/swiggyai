@@ -1,9 +1,20 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { checkRateLimit, getClientIp } from "@/lib/auth/rate-limit";
 import { provisionUserWithToken } from "@/lib/auth/tokens";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+const DEFAULT_EVAL_TTL_SECONDS = Math.max(
+  60,
+  Math.min(86400, Number(process.env.EVAL_TOKEN_TTL_SECONDS || 3600))
+);
+
+const RATE_LIMIT_PER_MIN = Math.max(
+  5,
+  Number(process.env.EVAL_TOKEN_RATE_LIMIT_PER_MIN || 30)
+);
 
 const evalTokenSchema = z.object({
   name: z.string().min(1).max(120).optional(),
@@ -14,15 +25,28 @@ const evalTokenSchema = z.object({
   city: z.string().optional(),
   default_city: z.string().optional(),
   label: z.string().max(64).optional(),
-  ttl_seconds: z.number().int().min(60).max(86400 * 30).optional(),
+  ttl_seconds: z.number().int().min(60).max(86400).optional(),
 });
 
-/**
- * POST /api/eval/token
- * Provisions a fresh isolated user + profile + scoped Bearer token.
- * Exact contract required by India AI Open Round 2 & automated eval suites.
- */
 export async function POST(request: Request) {
+  const ip = getClientIp(request);
+  const rl = checkRateLimit(`eval-token:${ip}`, RATE_LIMIT_PER_MIN, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      {
+        error: "RATE_LIMITED",
+        message: `Too many eval token requests. Retry in ${rl.retryAfterSeconds}s.`,
+      },
+      {
+        status: 429,
+        headers: {
+          "Retry-After": String(rl.retryAfterSeconds),
+          "Referrer-Policy": "no-referrer",
+        },
+      }
+    );
+  }
+
   let body: Record<string, unknown> = {};
   try {
     const raw = await request.text();
@@ -48,6 +72,11 @@ export async function POST(request: Request) {
     );
   }
 
+  const ttlSeconds = Math.min(
+    86400,
+    parsed.data.ttl_seconds ?? DEFAULT_EVAL_TTL_SECONDS
+  );
+
   const result = await provisionUserWithToken({
     name: parsed.data.name,
     email: parsed.data.email,
@@ -57,7 +86,7 @@ export async function POST(request: Request) {
     city: parsed.data.city,
     default_city: parsed.data.default_city,
     label: parsed.data.label || "eval-token",
-    ttl_seconds: parsed.data.ttl_seconds,
+    ttl_seconds: ttlSeconds,
     is_eval_user: true,
   });
 
@@ -70,11 +99,18 @@ export async function POST(request: Request) {
       token_prefix: result.token_prefix,
       scopes: result.scopes,
       expires_at: result.expires_at,
+      ttl_seconds: ttlSeconds,
       user_id: result.user.id,
       user: result.user,
       mcp_endpoint: "/mcp",
     },
-    { status: 201 }
+    {
+      status: 201,
+      headers: {
+        "Cache-Control": "no-store",
+        "Referrer-Policy": "no-referrer",
+        "X-RateLimit-Remaining": String(rl.remaining),
+      },
+    }
   );
 }
-

@@ -43,34 +43,65 @@ export function OrderTrackerCard({
   useEffect(() => {
     setErrorMsg(null);
     setStreamStatus("connecting");
+    const abort = new AbortController();
 
-    const es = new EventSource(
-      `/api/orders/${encodeURIComponent(orderId)}/stream?token=${encodeURIComponent(token)}`
-    );
-
-    es.addEventListener("order", (evt) => {
+    // Use fetch() SSE with Authorization: Bearer header so tokens never leak in URLs/logs
+    async function connectStream() {
       try {
-        const data = JSON.parse((evt as MessageEvent).data) as OrderRecord;
-        setOrder(data);
-        setStreamStatus(
-          data.status === "DELIVERED" || data.status === "CANCELLED" ? "done" : "live"
-        );
+        const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}/stream`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: "text/event-stream",
+          },
+          signal: abort.signal,
+        });
+
+        if (!res.ok || !res.body) {
+          if (!abort.signal.aborted) {
+            setStreamStatus("error");
+            setErrorMsg("Unable to open live SSE stream.");
+          }
+          return;
+        }
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const frames = buffer.split("\n\n");
+          buffer = frames.pop() ?? "";
+
+          for (const frame of frames) {
+            const evtMatch = frame.match(/^event:\s*(.+)$/m);
+            const dataMatch = frame.match(/^data:\s*(.+)$/m);
+            if (!evtMatch || !dataMatch) continue;
+            const evtName = evtMatch[1].trim();
+            if (evtName === "order") {
+              const data = JSON.parse(dataMatch[1]) as OrderRecord;
+              setOrder(data);
+              setStreamStatus(
+                data.status === "DELIVERED" || data.status === "CANCELLED" ? "done" : "live"
+              );
+            } else if (evtName === "done") {
+              setStreamStatus("done");
+            }
+          }
+        }
       } catch {
-        // ignore parse error
+        if (!abort.signal.aborted) {
+          setStreamStatus((prev) => (prev === "done" ? "done" : "error"));
+        }
       }
-    });
+    }
 
-    es.addEventListener("done", () => {
-      setStreamStatus("done");
-      es.close();
-    });
-
-    es.onerror = () => {
-      setStreamStatus((prev) => (prev === "done" ? "done" : "error"));
-    };
+    void connectStream();
 
     return () => {
-      es.close();
+      abort.abort();
     };
   }, [orderId, token]);
 

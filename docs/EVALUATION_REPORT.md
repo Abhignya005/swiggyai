@@ -1,9 +1,9 @@
 # Twiggy Genie 2.0 — 600-Case Evaluation Report
 
-- **Timestamp:** 2026-12-22T11:57:50.998Z
+- **Timestamp:** 2026-12-22T12:38:09.113Z
 - **Total Distinct Cases:** **600**
 - **Passed / Failed:** **600 / 0** (**100%**)
-- **Total Duration:** 2517ms
+- **Total Duration:** 1242ms
 
 | Category | Total | Passed | Failed | Rate |
 | --- | ---: | ---: | ---: | ---: |

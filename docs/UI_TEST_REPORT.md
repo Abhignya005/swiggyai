@@ -16,3 +16,4 @@
 - `GET /icon.svg` -> `200` (`917 bytes`)
 - All 12 local food photography assets under `/images/*.jpg` -> `200`:
   - `hero-biryani.jpg`, `cat-paneer.jpg`, `cat-dosa.jpg`, `cat-pizza.jpg`, `cat-healthy.jpg`, `cat-chinese.jpg`, `cat-coastal.jpg`, `cat-drinks.jpg`, `cat-jain.jpg`, `cat-platter.jpg`, `cat-thai.jpg`, `cat-dessert.jpg`.
+

@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { authenticateBearerToken } from "@/lib/auth/tokens";
 import { runGenieChatTurn } from "@/lib/chat/planner";
+import { gatherCognitiveContext } from "@/lib/cognitive/context";
+import { isFeatureEnabled } from "@/lib/cognitive/policies/feature-flags";
 import { viewCart } from "@/lib/commerce/kernel";
 
 export const runtime = "nodejs";
@@ -43,6 +45,26 @@ export async function POST(request: Request) {
 
       try {
         send("status", { stage: "planning", message: "Analyzing intent through zero-trust planner..." });
+        if (isFeatureEnabled("ENABLE_COGNITIVE_CORE")) {
+          const ctx = await gatherCognitiveContext(
+            user,
+            `chat_${Date.now()}`,
+            {
+              diet_preference: user.diet_preference,
+              allergens: user.allergens,
+              strict_allergy_mode: Boolean(user.strict_allergy_mode),
+              city: user.default_city,
+              excluded_restaurant_ids: [],
+            },
+            { query: parsed.data.message }
+          );
+          send("context", {
+            time_of_day: ctx.time_of_day,
+            weather: ctx.weather,
+            expressed_mood: ctx.expressed_mood,
+            signals_count: ctx.signals.length,
+          });
+        }
         const result = await runGenieChatTurn(user, parsed.data.message, {
           selected_restaurant_id: parsed.data.selected_restaurant_id,
           active_order_id: parsed.data.active_order_id,

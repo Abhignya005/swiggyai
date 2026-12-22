@@ -53,13 +53,13 @@ export function HomeHero({
           </div>
 
           <h1 className="font-display text-4xl sm:text-5xl xl:text-[62px] font-extrabold tracking-tight leading-[1.06] text-stone-900 dark:text-[#FFF8F0]">
-            Good food.
+            Food that
             <br />
-            <span className="text-brand-gradient">Smarter choices.</span>
+            <span className="text-brand-gradient">understands you.</span>
           </h1>
 
           <p className="text-base sm:text-lg text-stone-600 dark:text-[#C4B5A8] max-w-xl leading-relaxed">
-            Discover meals that match your cravings, budget, and lifestyle with your intelligent food companion — every dietary and allergen rule enforced in code.
+            Meet Genie — your cognitive food companion that remembers your tastes, understands your context, simulates meal plans, and enforces every dietary and allergen rule in code.
           </p>
 
           {/* Glass AI Search Bar */}

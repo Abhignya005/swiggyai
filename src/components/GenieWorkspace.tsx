@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   Activity,
   BarChart3,
+  Camera,
   CloudRain,
   Compass,
   Home,
@@ -39,11 +40,12 @@ import {
 } from "@/lib/types";
 import { CartDrawer } from "./CartDrawer";
 import { HomeHero } from "./HomeHero";
-import { InsightsMemoryHub } from "./InsightsMemoryHub";
-import { IntelligenceHub } from "./IntelligenceHub";
 import { MarkdownText } from "./MarkdownText";
 import { McpConsole } from "./McpConsole";
+import { MealStudioHub } from "./MealStudioHub";
+import { MyGenieHub } from "./MyGenieHub";
 import { OpsAdminHub } from "./OpsAdminHub";
+import { VisionModal } from "./VisionModal";
 import { BrandLogo, GenieAvatar } from "./ui/BrandMark";
 import { EmptyState, ThemeToggle } from "./ui/Glass";
 import { OrderTrackerCard } from "./OrderTrackerCard";
@@ -93,6 +95,7 @@ export function GenieWorkspace() {
 
   const [cartOpen, setCartOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [visionOpen, setVisionOpen] = useState(false);
   const [listening, setListening] = useState(false);
   const [voiceLang, setVoiceLang] = useState<"en-IN" | "hi-IN" | "te-IN">("en-IN");
   const [toast, setToast] = useState<{ msg: string; tone: "ok" | "error" } | null>(null);
@@ -499,9 +502,9 @@ export function GenieWorkspace() {
             [
               { key: "home", label: "Home", icon: Home },
               { key: "chat", label: "Ask Genie", icon: MessageSquare },
-              { key: "intelligence", label: "Meal & Group", icon: Sparkles },
+              { key: "intelligence", label: "Meal Studio", icon: Sparkles },
               { key: "explore", label: "Explore (120 / 3,000)", icon: Compass },
-              { key: "insights", label: "Analytics & Memory", icon: BarChart3 },
+              { key: "insights", label: "My Genie", icon: BarChart3 },
               {
                 key: "orders",
                 label: `Orders${orders.length ? ` (${orders.length})` : ""}`,
@@ -670,6 +673,15 @@ export function GenieWorkspace() {
                 </select>
                 <button
                   type="button"
+                  onClick={() => setVisionOpen(true)}
+                  title="GenieVision (upload food photo, menu, label, or receipt)"
+                  aria-label="GenieVision image upload"
+                  className="rounded-xl border border-stone-200 dark:border-white/15 bg-white/80 dark:bg-white/5 px-3 py-2.5 text-stone-600 dark:text-stone-300 hover:border-brand-400 transition"
+                >
+                  <Camera className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
                   onClick={triggerVoiceInput}
                   title="Voice input (explicit click, shows transcript before sending)"
                   aria-label="Voice input"
@@ -796,7 +808,7 @@ export function GenieWorkspace() {
         )}
 
         {tab === "intelligence" && user && token && (
-          <IntelligenceHub
+          <MealStudioHub
             token={token}
             user={user}
             onCartUpdated={(c) => setCart(c)}
@@ -816,7 +828,7 @@ export function GenieWorkspace() {
         )}
 
         {tab === "insights" && user && token && (
-          <InsightsMemoryHub token={token} onToast={showToast} />
+          <MyGenieHub token={token} onToast={showToast} />
         )}
 
         {tab === "ops" && user && token && (
@@ -929,6 +941,14 @@ export function GenieWorkspace() {
         token={token}
         onCartUpdated={(c) => setCart(c)}
         onOrderPlaced={handleOrderPlaced}
+      />
+
+      {/* GenieVision Multimodal Modal */}
+      <VisionModal
+        open={visionOpen}
+        onClose={() => setVisionOpen(false)}
+        token={token}
+        onToast={showToast}
       />
 
       {/* Policy Profile Editor Modal */}

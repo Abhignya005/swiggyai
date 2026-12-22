@@ -222,6 +222,13 @@ export async function ensureSchema(db?: DbClient): Promise<void> {
     await client.exec(migSql);
   }
 
+  // Run Twiggy Genie 3.0 additive cognitive migration (002_v3_cognitive.sql)
+  const v3MigrationPath = path.resolve(process.cwd(), "db", "migrations", "002_v3_cognitive.sql");
+  if (fs.existsSync(v3MigrationPath)) {
+    const v3Sql = fs.readFileSync(v3MigrationPath, "utf8");
+    await client.exec(v3Sql);
+  }
+
   // Enable pgvector extension opportunistically on Postgres when available
   if (client.dialect === "postgres") {
     try {

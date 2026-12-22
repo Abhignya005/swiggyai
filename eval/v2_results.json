@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-22T11:57:50.998Z",
-  "duration_ms": 2517,
+  "generated_at": "2026-12-22T12:38:09.113Z",
+  "duration_ms": 1242,
   "total_tests": 600,
   "passed": 600,
   "failed": 0,
@@ -62,7 +62,7 @@
       "mrr": 1,
       "ndcg5": 1,
       "violations": 0,
-      "avgLatencyMs": 37
+      "avgLatencyMs": 17
     },
     "vector": {
       "precision5": 1,
@@ -70,7 +70,7 @@
       "mrr": 1,
       "ndcg5": 1,
       "violations": 0,
-      "avgLatencyMs": 32
+      "avgLatencyMs": 17
     },
     "hybrid": {
       "precision5": 1,
@@ -78,7 +78,7 @@
       "mrr": 1,
       "ndcg5": 1,
       "violations": 0,
-      "avgLatencyMs": 29
+      "avgLatencyMs": 15
     }
   }
 }

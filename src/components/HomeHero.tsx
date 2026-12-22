@@ -47,19 +47,19 @@ export function HomeHero({
         <div className="lg:col-span-6 space-y-6">
           <div className="inline-flex items-center gap-2 glass-panel px-3.5 py-1.5 text-xs font-semibold text-stone-700 dark:text-[#FFF8F0]">
             <span className="w-2 h-2 rounded-full bg-[#15803D] animate-pulse-dot" />
-            <span>Zero-Trust AI Food Concierge</span>
+            <span>Your Food Companion</span>
             <span className="text-stone-400">·</span>
             <span className="text-[#C2410C] dark:text-[#FFB347]">{activeDietLabel}</span>
           </div>
 
           <h1 className="font-display text-4xl sm:text-5xl xl:text-[62px] font-extrabold tracking-tight leading-[1.06] text-stone-900 dark:text-[#FFF8F0]">
-            Good food.
+            Food that
             <br />
-            <span className="text-brand-gradient">Smarter choices.</span>
+            <span className="text-brand-gradient">understands you.</span>
           </h1>
 
           <p className="text-base sm:text-lg text-stone-600 dark:text-[#C4B5A8] max-w-xl leading-relaxed">
-            Discover meals that match your cravings, budget, and lifestyle with your intelligent food companion — every dietary and allergen rule enforced in code.
+            Meet Genie — remembers your tastes, understands your cravings, plans your meals, and keeps every order safe for your diet.
           </p>
 
           {/* Glass AI Search Bar */}
@@ -147,7 +147,7 @@ export function HomeHero({
               <div className="absolute bottom-4 left-4 right-4 flex items-end justify-between text-white">
                 <div>
                   <div className="text-[10px] font-semibold uppercase tracking-widest text-[#FFB347]">
-                    Representative Dish
+                    Chef&apos;s Pick
                   </div>
                   <div className="font-display text-lg font-bold leading-tight">
                     Saffron Dum Biryani
@@ -155,7 +155,7 @@ export function HomeHero({
                 </div>
                 <span className="inline-flex items-center gap-1 rounded-full bg-white/20 backdrop-blur-md px-2.5 py-1 text-xs font-semibold border border-white/30">
                   <Star className="w-3 h-3 fill-[#FFB347] text-[#FFB347]" />
-                  Verified
+                  Popular
                 </span>
               </div>
             </div>
@@ -187,11 +187,11 @@ export function HomeHero({
             <GenieAvatar size={36} active />
             <div>
               <div className="text-xs font-bold text-stone-900 dark:text-[#FFF8F0]">
-                Genie Firewall
+                Diet &amp; Allergy Safe
               </div>
               <div className="flex items-center gap-1 text-[10px] font-semibold text-[#15803D] dark:text-emerald-400">
                 <ShieldCheck className="w-3 h-3" />
-                {dishCount.toLocaleString()} dishes checked
+                {dishCount.toLocaleString()}+ dishes
               </div>
             </div>
           </div>
@@ -203,7 +203,7 @@ export function HomeHero({
             </div>
             <div>
               <div className="text-xs font-bold text-stone-900 dark:text-[#FFF8F0]">
-                Exact Paise Budget
+                Smart Budget Picks
               </div>
               <div className="text-[10px] text-stone-500 dark:text-[#C4B5A8]">
                 Weather: {weatherLabel}
@@ -221,12 +221,9 @@ export function HomeHero({
               Explore by craving
             </h2>
             <p className="text-xs sm:text-sm text-stone-500 dark:text-[#C4B5A8]">
-              Tap any category to filter real dishes from our database
+              Tap any category to browse matching dishes
             </p>
           </div>
-          <span className="hidden sm:inline text-[11px] text-stone-400 dark:text-[#C4B5A8]/70">
-            Representative culinary photography
-          </span>
         </div>
 
         <div className="flex gap-3.5 overflow-x-auto pb-2 snap-x">

@@ -1,0 +1,125 @@
+{
+  "generated_at": "2026-12-22T12:38:14.170Z",
+  "total_cases": 1200,
+  "passed_cases": 1200,
+  "pass_rate_pct": 100,
+  "duration_ms": 4094,
+  "categories": {
+    "taste_twin": {
+      "total": 80,
+      "passed": 80,
+      "failed": 0,
+      "samples": []
+    },
+    "cognitive_memory": {
+      "total": 120,
+      "passed": 120,
+      "failed": 0,
+      "samples": []
+    },
+    "context_attention": {
+      "total": 70,
+      "passed": 70,
+      "failed": 0,
+      "samples": []
+    },
+    "mood_awareness": {
+      "total": 40,
+      "passed": 40,
+      "failed": 0,
+      "samples": []
+    },
+    "multimodal_vision": {
+      "total": 80,
+      "passed": 80,
+      "failed": 0,
+      "samples": []
+    },
+    "counterfactual_sim": {
+      "total": 90,
+      "passed": 90,
+      "failed": 0,
+      "samples": []
+    },
+    "reflection_verifier": {
+      "total": 90,
+      "passed": 90,
+      "failed": 0,
+      "samples": []
+    },
+    "anticipation_routines": {
+      "total": 50,
+      "passed": 50,
+      "failed": 0,
+      "samples": []
+    },
+    "multi_agent_council": {
+      "total": 70,
+      "passed": 70,
+      "failed": 0,
+      "samples": []
+    },
+    "recovery_engine": {
+      "total": 70,
+      "passed": 70,
+      "failed": 0,
+      "samples": []
+    },
+    "pantry_recipes": {
+      "total": 70,
+      "passed": 70,
+      "failed": 0,
+      "samples": []
+    },
+    "meal_planning": {
+      "total": 70,
+      "passed": 70,
+      "failed": 0,
+      "samples": []
+    },
+    "adaptive_learning": {
+      "total": 60,
+      "passed": 60,
+      "failed": 0,
+      "samples": []
+    },
+    "social_negotiation": {
+      "total": 70,
+      "passed": 70,
+      "failed": 0,
+      "samples": []
+    },
+    "curiosity_diversity": {
+      "total": 40,
+      "passed": 40,
+      "failed": 0,
+      "samples": []
+    },
+    "sustainability": {
+      "total": 30,
+      "passed": 30,
+      "failed": 0,
+      "samples": []
+    },
+    "evidence_trust": {
+      "total": 60,
+      "passed": 60,
+      "failed": 0,
+      "samples": []
+    },
+    "merchant_intelligence": {
+      "total": 40,
+      "passed": 40,
+      "failed": 0,
+      "samples": []
+    }
+  },
+  "research_benchmark": {
+    "baseline_c_v2_hybrid_rag_avg_ms": 29,
+    "system_d_v3_cognitive_exec_ms": 19,
+    "v3_verified_candidates": 6,
+    "v3_council_proposals": 27,
+    "v3_verification_passed": true,
+    "constraint_violations": 0
+  }
+}

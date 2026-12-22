@@ -84,7 +84,10 @@ export async function embedText(text: string): Promise<{
   model: string;
   dim: number;
 }> {
-  if (process.env.RAG_EMBEDDING_PROVIDER === "gemini" && process.env.GEMINI_API_KEY?.trim()) {
+  const neuralEnabled =
+    process.env.ENABLE_NEURAL_EMBEDDINGS === "true" ||
+    process.env.RAG_EMBEDDING_PROVIDER === "gemini";
+  if (neuralEnabled && process.env.GEMINI_API_KEY?.trim()) {
     try {
       const model = process.env.GEMINI_EMBEDDING_MODEL?.trim() || "text-embedding-004";
       const res = await fetch(

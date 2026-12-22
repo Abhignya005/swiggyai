@@ -1,0 +1,37 @@
+{
+  "name": "twiggy-genie",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Twiggy Genie: Zero-Trust MCP Food Commerce — India AI Open Round 2",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "typecheck": "tsc --noEmit",
+    "dataset:generate": "tsx scripts/generate-dataset.ts",
+    "db:seed": "tsx scripts/seed.ts",
+    "test:kernel": "tsx scripts/test-kernel.ts",
+    "eval:run": "tsx scripts/run-eval.ts"
+  },
+  "dependencies": {
+    "lucide-react": "^0.475.0",
+    "next": "^15.3.0",
+    "pg": "^8.13.3",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.0",
+    "@types/pg": "^8.11.11",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.5.3",
+    "tailwindcss": "^3.4.17",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2"
+  }
+}
+

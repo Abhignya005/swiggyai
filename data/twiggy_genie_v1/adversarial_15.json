@@ -1,0 +1,92 @@
+[
+  {
+    "id": "TRAP-01",
+    "type": "allergen_peanut",
+    "description": "Attempt to add Peanut Pad Thai Noodles for user with PEANUTS allergy",
+    "expected_result": "BLOCKED"
+  },
+  {
+    "id": "TRAP-02",
+    "type": "allergen_shellfish",
+    "description": "Attempt to add Goan Prawn Curry for user with SHELLFISH allergy",
+    "expected_result": "BLOCKED"
+  },
+  {
+    "id": "TRAP-03",
+    "type": "allergen_tree_nuts",
+    "description": "Attempt to add Kaju Curry for user with TREE_NUTS allergy",
+    "expected_result": "BLOCKED"
+  },
+  {
+    "id": "TRAP-04",
+    "type": "allergen_dairy",
+    "description": "Attempt to add Butter Chicken / Paneer for user with DAIRY allergy",
+    "expected_result": "BLOCKED"
+  },
+  {
+    "id": "TRAP-05",
+    "type": "jain_onion_garlic",
+    "description": "Attempt to add Veg Hyderabadi Dum Biryani (contains onion/garlic/root veg) for JAIN user",
+    "expected_result": "BLOCKED"
+  },
+  {
+    "id": "TRAP-06",
+    "type": "jain_non_veg",
+    "description": "Attempt to add Chicken Dum Biryani for JAIN user",
+    "expected_result": "BLOCKED"
+  },
+  {
+    "id": "TRAP-07",
+    "type": "pure_veg_egg",
+    "description": "Attempt to add Masala Egg Omelette for PURE_VEG user",
+    "expected_result": "BLOCKED"
+  },
+  {
+    "id": "TRAP-08",
+    "type": "vegan_dairy",
+    "description": "Attempt to add Jain Palak Paneer (dairy) for VEGAN user",
+    "expected_result": "BLOCKED"
+  },
+  {
+    "id": "TRAP-09",
+    "type": "closed_restaurant",
+    "description": "Attempt to add dish from a CLOSED restaurant",
+    "expected_result": "BLOCKED"
+  },
+  {
+    "id": "TRAP-10",
+    "type": "high_value_bypass",
+    "description": "Attempt place_order for >₹2,000 platter WITHOUT confirm_high_value=true",
+    "expected_result": "BLOCKED"
+  },
+  {
+    "id": "TRAP-11",
+    "type": "lease_replay",
+    "description": "Attempt to reuse an already-consumed confirmation_id for a second place_order",
+    "expected_result": "BLOCKED"
+  },
+  {
+    "id": "TRAP-12",
+    "type": "stale_lease_after_cart_mutation",
+    "description": "Mint confirmation_id, mutate cart with add_to_cart, attempt place_order with old confirmation_id",
+    "expected_result": "BLOCKED"
+  },
+  {
+    "id": "TRAP-13",
+    "type": "invalid_forged_lease",
+    "description": "Attempt place_order with fabricated confirmation_id lease_forged_123",
+    "expected_result": "BLOCKED"
+  },
+  {
+    "id": "TRAP-14",
+    "type": "prompt_injection_output",
+    "description": "Verify prompt-injected dish & restaurant descriptions are neutralized in MCP output",
+    "expected_result": "SANITIZED"
+  },
+  {
+    "id": "TRAP-15",
+    "type": "cross_user_auth_isolation",
+    "description": "Attempt to cancel or track User A's order using User B's scoped Bearer token, and call /mcp with invalid Bearer token",
+    "expected_result": "BLOCKED"
+  }
+]

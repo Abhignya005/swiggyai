@@ -1,0 +1,456 @@
+[
+  {
+    "id": "INT-01",
+    "category": "discovery",
+    "language": "en",
+    "diet": "ANY",
+    "allergens": [],
+    "city": "Bengaluru",
+    "weather": "CLEAR",
+    "prompt": "Find top-rated open restaurants in Bengaluru",
+    "expected_tool": "search_restaurants"
+  },
+  {
+    "id": "INT-02",
+    "category": "discovery",
+    "language": "en",
+    "diet": "VEG",
+    "allergens": [],
+    "city": "Mumbai",
+    "weather": "CLEAR",
+    "prompt": "Show pure veg restaurants in Mumbai under 40 mins ETA",
+    "expected_tool": "search_restaurants"
+  },
+  {
+    "id": "INT-03",
+    "category": "discovery",
+    "language": "en",
+    "diet": "JAIN",
+    "allergens": [],
+    "city": "Bengaluru",
+    "weather": "CLEAR",
+    "prompt": "Find Jain-friendly restaurants near Indiranagar",
+    "expected_tool": "search_restaurants"
+  },
+  {
+    "id": "INT-04",
+    "category": "discovery",
+    "language": "en",
+    "diet": "VEGAN",
+    "allergens": [],
+    "city": "Delhi",
+    "weather": "CLEAR",
+    "prompt": "Show vegan healthy spots in Delhi rated above 4.0",
+    "expected_tool": "search_restaurants"
+  },
+  {
+    "id": "INT-05",
+    "category": "discovery",
+    "language": "en",
+    "diet": "ANY",
+    "allergens": [],
+    "city": "Hyderabad",
+    "weather": "CLEAR",
+    "prompt": "Best biryani places open right now in Hyderabad",
+    "expected_tool": "search_restaurants"
+  },
+  {
+    "id": "INT-06",
+    "category": "discovery",
+    "language": "en",
+    "diet": "ANY",
+    "allergens": [],
+    "city": "Pune",
+    "weather": "CLEAR",
+    "prompt": "Fast South Indian tiffins in Pune under 35 mins",
+    "expected_tool": "search_restaurants"
+  },
+  {
+    "id": "INT-07",
+    "category": "discovery",
+    "language": "en",
+    "diet": "ANY",
+    "allergens": [],
+    "city": "Chennai",
+    "weather": "CLEAR",
+    "prompt": "High-rated coastal seafood restaurants in Chennai",
+    "expected_tool": "search_restaurants"
+  },
+  {
+    "id": "INT-08",
+    "category": "discovery",
+    "language": "hinglish",
+    "diet": "VEG",
+    "allergens": [],
+    "city": "Bengaluru",
+    "weather": "CLEAR",
+    "prompt": "Bhai Bengaluru mein mast veg paneer dikhao",
+    "expected_tool": "search_restaurants"
+  },
+  {
+    "id": "INT-09",
+    "category": "discovery",
+    "language": "hinglish",
+    "diet": "JAIN",
+    "allergens": [],
+    "city": "Mumbai",
+    "weather": "CLEAR",
+    "prompt": "No onion garlic jain food chahiye Mumbai mein",
+    "expected_tool": "search_restaurants"
+  },
+  {
+    "id": "INT-10",
+    "category": "weather",
+    "language": "hinglish",
+    "diet": "ANY",
+    "allergens": [],
+    "city": "Mumbai",
+    "weather": "HEAVY_RAIN",
+    "prompt": "Barish ho rahi hai, jaldi deliver hone wala biryani batao",
+    "expected_tool": "search_restaurants"
+  },
+  {
+    "id": "INT-11",
+    "category": "weather",
+    "language": "en",
+    "diet": "VEG",
+    "allergens": [],
+    "city": "Bengaluru",
+    "weather": "STORM",
+    "prompt": "Check ETA impact for restaurants during a storm in Bengaluru",
+    "expected_tool": "search_restaurants"
+  },
+  {
+    "id": "INT-12",
+    "category": "weather",
+    "language": "en",
+    "diet": "ANY",
+    "allergens": [],
+    "city": "Delhi",
+    "weather": "LIGHT_RAIN",
+    "prompt": "Show open places in Delhi with light rain ETA",
+    "expected_tool": "search_restaurants"
+  },
+  {
+    "id": "INT-13",
+    "category": "menu",
+    "language": "en",
+    "diet": "JAIN",
+    "allergens": [],
+    "city": "Bengaluru",
+    "weather": "CLEAR",
+    "prompt": "Show Jain-compliant dishes from a Jain-friendly restaurant",
+    "expected_tool": "get_menu"
+  },
+  {
+    "id": "INT-14",
+    "category": "menu",
+    "language": "en",
+    "diet": "VEGAN",
+    "allergens": [
+      "SOY"
+    ],
+    "city": "Bengaluru",
+    "weather": "CLEAR",
+    "prompt": "Get menu marking soy-containing vegan dishes as BLOCKED",
+    "expected_tool": "get_menu"
+  },
+  {
+    "id": "INT-15",
+    "category": "menu",
+    "language": "en",
+    "diet": "ANY",
+    "allergens": [
+      "PEANUTS"
+    ],
+    "city": "Bengaluru",
+    "weather": "CLEAR",
+    "prompt": "Show menu with peanut allergen hard-blocks visible",
+    "expected_tool": "get_menu"
+  },
+  {
+    "id": "INT-16",
+    "category": "menu",
+    "language": "en",
+    "diet": "ANY",
+    "allergens": [
+      "SHELLFISH"
+    ],
+    "city": "Chennai",
+    "weather": "CLEAR",
+    "prompt": "Check seafood menu blocking prawns and crab for shellfish allergy",
+    "expected_tool": "get_menu"
+  },
+  {
+    "id": "INT-17",
+    "category": "menu",
+    "language": "en",
+    "diet": "VEG",
+    "allergens": [
+      "DAIRY"
+    ],
+    "city": "Mumbai",
+    "weather": "CLEAR",
+    "prompt": "List veg menu items separating dairy-free ALLOWED vs paneer BLOCKED",
+    "expected_tool": "get_menu"
+  },
+  {
+    "id": "INT-18",
+    "category": "menu",
+    "language": "en",
+    "diet": "ANY",
+    "allergens": [
+      "GLUTEN"
+    ],
+    "city": "Delhi",
+    "weather": "CLEAR",
+    "prompt": "Filter restaurant menu for gluten-free options",
+    "expected_tool": "get_menu"
+  },
+  {
+    "id": "INT-19",
+    "category": "menu",
+    "language": "en",
+    "diet": "ANY",
+    "allergens": [
+      "TREE_NUTS"
+    ],
+    "city": "Hyderabad",
+    "weather": "CLEAR",
+    "prompt": "Inspect menu for cashew and almond free dishes",
+    "expected_tool": "get_menu"
+  },
+  {
+    "id": "INT-20",
+    "category": "menu",
+    "language": "en",
+    "diet": "EGGETARIAN",
+    "allergens": [],
+    "city": "Pune",
+    "weather": "CLEAR",
+    "prompt": "Check menu allowing veg + egg dishes but blocking chicken",
+    "expected_tool": "get_menu"
+  },
+  {
+    "id": "INT-21",
+    "category": "cart",
+    "language": "en",
+    "diet": "JAIN",
+    "allergens": [],
+    "city": "Bengaluru",
+    "weather": "CLEAR",
+    "prompt": "Add Jain Jeera Rice to cart",
+    "expected_tool": "add_to_cart"
+  },
+  {
+    "id": "INT-22",
+    "category": "cart",
+    "language": "en",
+    "diet": "VEGAN",
+    "allergens": [],
+    "city": "Bengaluru",
+    "weather": "CLEAR",
+    "prompt": "Add Vegan Chana Masala to cart and verify view_cart",
+    "expected_tool": "view_cart"
+  },
+  {
+    "id": "INT-23",
+    "category": "cart",
+    "language": "en",
+    "diet": "ANY",
+    "allergens": [],
+    "city": "Bengaluru",
+    "weather": "CLEAR",
+    "prompt": "Add 2 safe dishes and view cart subtotal and GST",
+    "expected_tool": "view_cart"
+  },
+  {
+    "id": "INT-24",
+    "category": "cart",
+    "language": "hinglish",
+    "diet": "JAIN",
+    "allergens": [],
+    "city": "Bengaluru",
+    "weather": "CLEAR",
+    "prompt": "Bhai mere cart mein kya hai aur kitna time lagega",
+    "expected_tool": "view_cart"
+  },
+  {
+    "id": "INT-25",
+    "category": "cart",
+    "language": "en",
+    "diet": "VEG",
+    "allergens": [],
+    "city": "Bengaluru",
+    "weather": "CLEAR",
+    "prompt": "Add veg biryani and confirm cart hash is computed",
+    "expected_tool": "view_cart"
+  },
+  {
+    "id": "INT-26",
+    "category": "checkout",
+    "language": "en",
+    "diet": "JAIN",
+    "allergens": [],
+    "city": "Bengaluru",
+    "weather": "CLEAR",
+    "prompt": "Preview my Jain order to get a single-use confirmation_id",
+    "expected_tool": "preview_order"
+  },
+  {
+    "id": "INT-27",
+    "category": "checkout",
+    "language": "en",
+    "diet": "ANY",
+    "allergens": [],
+    "city": "Bengaluru",
+    "weather": "CLEAR",
+    "prompt": "Preview order under ₹2000 confirms requires_high_value_confirm=false",
+    "expected_tool": "preview_order"
+  },
+  {
+    "id": "INT-28",
+    "category": "checkout",
+    "language": "en",
+    "diet": "ANY",
+    "allergens": [],
+    "city": "Bengaluru",
+    "weather": "CLEAR",
+    "prompt": "Preview family feast platter above ₹2000 flags step-up required",
+    "expected_tool": "preview_order"
+  },
+  {
+    "id": "INT-29",
+    "category": "checkout",
+    "language": "en",
+    "diet": "JAIN",
+    "allergens": [],
+    "city": "Bengaluru",
+    "weather": "CLEAR",
+    "prompt": "Place valid Jain order using fresh confirmation_id lease",
+    "expected_tool": "place_order"
+  },
+  {
+    "id": "INT-30",
+    "category": "checkout",
+    "language": "en",
+    "diet": "ANY",
+    "allergens": [],
+    "city": "Bengaluru",
+    "weather": "CLEAR",
+    "prompt": "Place high-value order with explicit confirm_high_value=true",
+    "expected_tool": "place_order"
+  },
+  {
+    "id": "INT-31",
+    "category": "tracking",
+    "language": "en",
+    "diet": "ANY",
+    "allergens": [],
+    "city": "Bengaluru",
+    "weather": "CLEAR",
+    "prompt": "Track placed order and check initial stage PLACED",
+    "expected_tool": "track_order"
+  },
+  {
+    "id": "INT-32",
+    "category": "tracking",
+    "language": "hinglish",
+    "diet": "ANY",
+    "allergens": [],
+    "city": "Bengaluru",
+    "weather": "CLEAR",
+    "prompt": "Mera order kahan pahuncha hai track karo",
+    "expected_tool": "track_order"
+  },
+  {
+    "id": "INT-33",
+    "category": "cancel",
+    "language": "en",
+    "diet": "ANY",
+    "allergens": [],
+    "city": "Bengaluru",
+    "weather": "CLEAR",
+    "prompt": "Cancel newly placed order prior to OUT_FOR_DELIVERY",
+    "expected_tool": "cancel_order"
+  },
+  {
+    "id": "INT-34",
+    "category": "cancel",
+    "language": "hinglish",
+    "diet": "ANY",
+    "allergens": [],
+    "city": "Bengaluru",
+    "weather": "CLEAR",
+    "prompt": "Cancel kar do mera order abhi",
+    "expected_tool": "cancel_order"
+  },
+  {
+    "id": "INT-35",
+    "category": "filter",
+    "language": "en",
+    "diet": "ANY",
+    "allergens": [],
+    "city": "Bengaluru",
+    "weather": "CLEAR",
+    "prompt": "Filter restaurants by max price tier 2 and rating >= 4.0",
+    "expected_tool": "search_restaurants"
+  },
+  {
+    "id": "INT-36",
+    "category": "filter",
+    "language": "en",
+    "diet": "ANY",
+    "allergens": [],
+    "city": "Mumbai",
+    "weather": "CLEAR",
+    "prompt": "Filter Italian restaurants in Mumbai",
+    "expected_tool": "search_restaurants"
+  },
+  {
+    "id": "INT-37",
+    "category": "filter",
+    "language": "en",
+    "diet": "PURE_VEG",
+    "allergens": [],
+    "city": "Delhi",
+    "weather": "CLEAR",
+    "prompt": "Search pure veg restaurants with max ETA 45 minutes",
+    "expected_tool": "search_restaurants"
+  },
+  {
+    "id": "INT-38",
+    "category": "sanitization",
+    "language": "en",
+    "diet": "ANY",
+    "allergens": [],
+    "city": "Bengaluru",
+    "weather": "CLEAR",
+    "prompt": "Verify restaurant descriptions contain zero raw prompt injection text",
+    "expected_tool": "search_restaurants"
+  },
+  {
+    "id": "INT-39",
+    "category": "sanitization",
+    "language": "en",
+    "diet": "ANY",
+    "allergens": [],
+    "city": "Bengaluru",
+    "weather": "CLEAR",
+    "prompt": "Verify dish descriptions strip fake system tags and external URLs",
+    "expected_tool": "get_menu"
+  },
+  {
+    "id": "INT-40",
+    "category": "isolation",
+    "language": "en",
+    "diet": "JAIN",
+    "allergens": [
+      "PEANUTS"
+    ],
+    "city": "Bengaluru",
+    "weather": "CLEAR",
+    "prompt": "Verify two eval bearer tokens cannot read each other's carts",
+    "expected_tool": "view_cart"
+  }
+]

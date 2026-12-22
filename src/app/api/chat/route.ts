@@ -1,0 +1,93 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { authenticateBearerToken } from "@/lib/auth/tokens";
+import { runGenieChatTurn } from "@/lib/chat/planner";
+import { viewCart } from "@/lib/commerce/kernel";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const chatSchema = z.object({
+  message: z.string().min(1).max(1500),
+  selected_restaurant_id: z.string().nullable().optional(),
+  active_order_id: z.string().nullable().optional(),
+});
+
+/**
+ * POST /api/chat — Streaming SSE Chat Endpoint
+ * Streams tool-call traces, guardrail verdicts, assistant text deltas,
+ * and updated cart state in real time.
+ */
+export async function POST(request: Request) {
+  const user = await authenticateBearerToken(request.headers.get("authorization"));
+  if (!user) {
+    return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+  }
+
+  const parsed = chatSchema.safeParse(await request.json().catch(() => ({})));
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "INVALID_INPUT", issues: parsed.error.issues },
+      { status: 400 }
+    );
+  }
+
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream({
+    async start(controller) {
+      const send = (event: string, data: unknown) => {
+        controller.enqueue(
+          encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
+        );
+      };
+
+      try {
+        send("status", { stage: "planning", message: "Analyzing intent through zero-trust planner..." });
+        const result = await runGenieChatTurn(user, parsed.data.message, {
+          selected_restaurant_id: parsed.data.selected_restaurant_id,
+          active_order_id: parsed.data.active_order_id,
+        });
+
+        // Stream each tool trace event visibly
+        for (const trace of result.traces) {
+          send("trace", trace);
+          await new Promise((r) => setTimeout(r, 90));
+        }
+
+        // Stream assistant reply word chunks for smooth live streaming UX
+        const words = result.reply.split(/(\s+)/);
+        const chunkSize = 4;
+        for (let i = 0; i < words.length; i += chunkSize) {
+          send("token", { delta: words.slice(i, i + chunkSize).join("") });
+          await new Promise((r) => setTimeout(r, 20));
+        }
+
+        const cart = await viewCart(user, "chat");
+        send("cart", cart);
+        send("done", {
+          suggested_actions: result.suggested_actions,
+          active_order_id: result.active_order_id ?? null,
+          weather_condition: result.weather_condition,
+          trace_count: result.traces.length,
+        });
+      } catch (err) {
+        send("error", {
+          message: err instanceof Error ? err.message : "Failed to process chat turn.",
+        });
+      } finally {
+        controller.close();
+      }
+    },
+  });
+
+  return new Response(stream, {
+    status: 200,
+    headers: {
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      Connection: "keep-alive",
+      "X-Accel-Buffering": "no",
+    },
+  });
+}
+

@@ -10,6 +10,7 @@ import {
   MessageSquare,
   Mic,
   Send,
+  Settings,
   Shield,
   ShieldAlert,
   ShieldCheck,
@@ -35,8 +36,10 @@ import {
 import { CartDrawer } from "./CartDrawer";
 import { HomeHero } from "./HomeHero";
 import { MarkdownText } from "./MarkdownText";
+import { McpConsole } from "./McpConsole";
 import { MealStudioHub } from "./MealStudioHub";
 import { MyGenieHub } from "./MyGenieHub";
+import { OpsAdminHub } from "./OpsAdminHub";
 import { VisionModal } from "./VisionModal";
 import { BrandLogo, GenieAvatar } from "./ui/BrandMark";
 import { EmptyState, ThemeToggle } from "./ui/Glass";
@@ -66,7 +69,7 @@ function formatLabel(raw: string): string {
     .join(" ");
 }
 
-type TabKey = "home" | "chat" | "intelligence" | "explore" | "insights" | "orders";
+type TabKey = "home" | "chat" | "intelligence" | "explore" | "insights" | "orders" | "manage";
 
 export function GenieWorkspace() {
   const [token, setToken] = useState<string>("");
@@ -75,6 +78,7 @@ export function GenieWorkspace() {
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [weather, setWeather] = useState<WeatherCondition>("CLEAR");
   const [tab, setTab] = useState<TabKey>("home");
+  const [manageView, setManageView] = useState<"ops" | "tools">("ops");
   const [explorePreset, setExplorePreset] = useState<{ query?: string; diet?: string }>({});
   const [darkMode, setDarkMode] = useState(false);
 
@@ -496,6 +500,7 @@ export function GenieWorkspace() {
                 label: `Orders${orders.length ? ` (${orders.length})` : ""}`,
                 icon: Truck,
               },
+              { key: "manage", label: "Manage", icon: Settings },
             ] as Array<{ key: TabKey; label: string; icon: React.ComponentType<{ className?: string }> }>
           ).map((item) => {
             const Icon = item.icon;
@@ -730,6 +735,50 @@ export function GenieWorkspace() {
                   }
                 />
               ))
+            )}
+          </div>
+        )}
+
+        {tab === "manage" && user && token && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap gap-2">
+              <button
+                onClick={() => setManageView("ops")}
+                className={`rounded-xl px-4 py-2 text-xs font-semibold border transition ${
+                  manageView === "ops"
+                    ? "btn-gradient text-white border-transparent shadow-md"
+                    : "glass-panel text-stone-700 dark:text-stone-200 hover:border-brand-400"
+                }`}
+              >
+                Restaurant &amp; Admin
+              </button>
+              <button
+                onClick={() => setManageView("tools")}
+                className={`rounded-xl px-4 py-2 text-xs font-semibold border transition ${
+                  manageView === "tools"
+                    ? "btn-gradient text-white border-transparent shadow-md"
+                    : "glass-panel text-stone-700 dark:text-stone-200 hover:border-brand-400"
+                }`}
+              >
+                Integrations &amp; Tools
+              </button>
+            </div>
+            {manageView === "ops" ? (
+              <OpsAdminHub
+                token={token}
+                userRole={user.role}
+                onSwitchToken={async (demoTok) => {
+                  const ok = await loadSession(demoTok);
+                  if (ok) showToast("Switched account role.", "ok");
+                  else showToast("Account not available.", "error");
+                }}
+                onToast={showToast}
+              />
+            ) : (
+              <McpConsole
+                token={token}
+                onMintNewToken={() => mintFreshEvalToken()}
+              />
             )}
           </div>
         )}

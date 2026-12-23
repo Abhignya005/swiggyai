@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { ArrowRight, Mic, Search, ShieldCheck, Sparkles, Star } from "lucide-react";
+import { Mic, Search, ShieldCheck, Sparkles, Star } from "lucide-react";
 import { FOOD_CATEGORIES, type FoodCategoryMeta } from "@/lib/ui/food-images";
 import { GenieAvatar } from "./ui/BrandMark";
 import { GradientButton } from "./ui/Glass";
@@ -110,13 +110,8 @@ export function HomeHero({
             ))}
           </div>
 
-          {/* Primary & Secondary CTAs */}
+          {/* Secondary CTA */}
           <div className="flex flex-wrap items-center gap-3 pt-1">
-            <GradientButton onClick={() => onAskGenie()} className="px-6 py-3 text-sm">
-              <Sparkles className="w-4 h-4" />
-              Ask Genie
-              <ArrowRight className="w-4 h-4" />
-            </GradientButton>
             <button
               type="button"
               onClick={onExplore}

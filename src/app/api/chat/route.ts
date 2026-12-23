@@ -3,6 +3,7 @@ import { z } from "zod";
 import { authenticateBearerToken } from "@/lib/auth/tokens";
 import { runGenieChatTurn } from "@/lib/chat/planner";
 import { gatherCognitiveContext } from "@/lib/cognitive/context";
+import { runGlobalCognitiveWorkspace } from "@/lib/cognitive/workspace";
 import { isFeatureEnabled } from "@/lib/cognitive/policies/feature-flags";
 import { viewCart } from "@/lib/commerce/kernel";
 
@@ -45,7 +46,15 @@ export async function POST(request: Request) {
 
       try {
         send("status", { stage: "planning", message: "Analyzing intent through zero-trust planner..." });
-        if (isFeatureEnabled("ENABLE_COGNITIVE_CORE")) {
+        if (isFeatureEnabled("ENABLE_GLOBAL_COGNITIVE_WORKSPACE")) {
+          const ws = await runGlobalCognitiveWorkspace(user, parsed.data.message);
+          send("context", {
+            workspace_mode: ws.mode,
+            goal_type: ws.goal.goal_type,
+            attention_tokens_before: ws.attention.tokens_before,
+            attention_tokens_after: ws.attention.tokens_after,
+          });
+        } else if (isFeatureEnabled("ENABLE_COGNITIVE_CORE")) {
           const ctx = await gatherCognitiveContext(
             user,
             `chat_${Date.now()}`,

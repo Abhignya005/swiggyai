@@ -206,6 +206,8 @@ export async function ensureSchema(db?: DbClient): Promise<void> {
   await addColumnIfMissing("users", "merchant_restaurant_id", "TEXT", "TEXT");
   await addColumnIfMissing("users", "strict_allergy_mode", "INTEGER NOT NULL DEFAULT 0", "INTEGER NOT NULL DEFAULT 0");
   await addColumnIfMissing("users", "monthly_budget_inr", "INTEGER NOT NULL DEFAULT 6000", "INTEGER NOT NULL DEFAULT 6000");
+  await addColumnIfMissing("users", "delivery_address", "TEXT", "TEXT");
+  await addColumnIfMissing("users", "password_hash", "TEXT", "TEXT");
 
   try {
     await client.exec(
@@ -227,6 +229,13 @@ export async function ensureSchema(db?: DbClient): Promise<void> {
   if (fs.existsSync(v3MigrationPath)) {
     const v3Sql = fs.readFileSync(v3MigrationPath, "utf8");
     await client.exec(v3Sql);
+  }
+
+  // Run Twiggy Genie 4.0–5.0 additive Cognitive Food OS migration (003_v4_v5_cognitive_os.sql)
+  const v4MigrationPath = path.resolve(process.cwd(), "db", "migrations", "003_v4_v5_cognitive_os.sql");
+  if (fs.existsSync(v4MigrationPath)) {
+    const v4Sql = fs.readFileSync(v4MigrationPath, "utf8");
+    await client.exec(v4Sql);
   }
 
   // Enable pgvector extension opportunistically on Postgres when available

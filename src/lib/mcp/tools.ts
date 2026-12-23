@@ -12,6 +12,7 @@ import {
 } from "../commerce/kernel";
 import type { UserProfile } from "../types";
 import { MCP_V3_COGNITIVE_TOOLS } from "../cognitive/mcp-tools";
+import { MCP_V4_V5_TOOLS } from "../cognitive/v4-tools";
 import { MCP_V2_TOOLS } from "./v2-tools";
 
 export interface McpToolDefinition {
@@ -225,6 +226,7 @@ export const MCP_ALL_TOOLS: McpToolDefinition[] = [
   ...MCP_TOOLS,
   ...MCP_V2_TOOLS,
   ...MCP_V3_COGNITIVE_TOOLS,
+  ...MCP_V4_V5_TOOLS,
 ];
 
 export const MCP_TOOL_MAP = new Map(MCP_ALL_TOOLS.map((t) => [t.name, t]));

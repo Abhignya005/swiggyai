@@ -5,6 +5,7 @@ import {
   listOrdersForUser,
   searchRestaurants,
   setWeatherCondition,
+  updateCartItemQuantity,
   viewCart,
 } from "../commerce/kernel";
 import { invokeMcpTool } from "../mcp/tools";
@@ -355,7 +356,7 @@ async function runDeterministicGenieTurn(
   }
 
   // 4. Confirm / Place Order intent
-  if (/confirm\s*(and\s*)?place|place\s*(my\s*)?order|confirm\s*high[\s-]?value|haan\s*confirm|order\s*confirm\s*karo/i.test(text)) {
+  if (/confirm\s*(and\s*)?place|place\s*(my\s*)?order|confirm\s*high[\s-]?value|haan\s*confirm|order\s*confirm\s*karo|^(?:yes|haan|yep|yup|go ahead|proceed)(?:\s+please|\s+confirm|\s+order)?[.!]*$/i.test(text.trim())) {
     const cart = await viewCart(user, "chat");
     if (cart.items.length === 0) {
       return {
@@ -469,6 +470,151 @@ async function runDeterministicGenieTurn(
       reply: `🛒 **Your Cart** (${cart.restaurant?.name})\n${listText}\n\n**Total: ₹${cart.pricing.total_inr}** • SHA-256 hash: \`${cart.cart_hash?.slice(0, 12)}...\``,
       traces,
       suggested_actions: ["Preview my order", "Confirm & place order"],
+      weather_condition: weather,
+    };
+  }
+
+  // 6b. Multi-turn cart edit: "make it two" / "double it" / "add one more" / "remove X"
+  if (/(?:make\s+it|change\s+(?:qty|quantity)\s+to|set\s+(?:qty|quantity)\s+to)\s+(?:one|two|three|four|five|\d+)|double\s+it|add\s+(?:one|1)\s+more|\bremove\b/i.test(text)) {
+    const cartRes = await runTracedTool(user, "view_cart", {}, traces);
+    const cart = cartRes.data as {
+      restaurant: { id: string; name: string } | null;
+      items: Array<{ dish_id: string; name: string; quantity: number; unit_price_inr: number }>;
+    };
+    if (!cart.items.length || !cart.restaurant) {
+      return {
+        reply: "Your cart is empty right now, so there's nothing to update yet. Tell me what you'd like to order!",
+        traces,
+        suggested_actions: ["Find top restaurants", "Show safe dishes"],
+        weather_condition: weather,
+      };
+    }
+    const wordNums: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5 };
+    const lowerText = text.toLowerCase();
+    const targetItem =
+      cart.items.find((i) =>
+        lowerText.split(/\s+/).some((w) => w.length > 3 && i.name.toLowerCase().includes(w))
+      ) ?? cart.items[cart.items.length - 1];
+
+    let nextQty = targetItem.quantity;
+    if (/\bremove\b/i.test(text)) {
+      nextQty = 0;
+    } else if (/double\s+it/i.test(text)) {
+      nextQty = Math.min(50, targetItem.quantity * 2);
+    } else if (/add\s+(?:one|1)\s+more/i.test(text)) {
+      nextQty = Math.min(50, targetItem.quantity + 1);
+    } else {
+      const numMatch = lowerText.match(/(?:make\s+it|to)\s+(one|two|three|four|five|\d{1,2})\b/);
+      if (numMatch) {
+        nextQty = Math.min(50, Math.max(1, wordNums[numMatch[1]] ?? Number(numMatch[1])));
+      }
+    }
+
+    const updatedRes = await updateCartItemQuantity(user, targetItem.dish_id, nextQty);
+    return {
+      reply:
+        nextQty === 0
+          ? `Removed **${targetItem.name}** from your cart. Updated total: **₹${updatedRes.cart.pricing.total_inr}**. Ready to preview your order?`
+          : `Updated **${targetItem.name}** to **${nextQty}×** (₹${targetItem.unit_price_inr} each) at **${cart.restaurant.name}**.\n\nNew total: **₹${updatedRes.cart.pricing.total_inr}**. Any earlier confirmation link was invalidated — say **"Preview my order"** when you're ready to place it.`,
+      traces,
+      suggested_actions: ["Preview my order", "View my cart"],
+      weather_condition: weather,
+    };
+  }
+
+  // 6c. Multi-turn cart swap: "swap X for something less spicy" / "replace X"
+  if (/\bswap\b|\breplace\b|less\s+spicy|something\s+milder/i.test(text)) {
+    const cartRes = await runTracedTool(user, "view_cart", {}, traces);
+    const cart = cartRes.data as {
+      restaurant: { id: string; name: string } | null;
+      items: Array<{ dish_id: string; name: string; quantity: number }>;
+    };
+    if (!cart.items.length || !cart.restaurant) {
+      return {
+        reply: "Your cart is empty — add a dish first and I can swap it for another option anytime!",
+        traces,
+        suggested_actions: ["Find top restaurants", "Add a safe dish to cart"],
+        weather_condition: weather,
+      };
+    }
+
+    const wantMild = /less\s+spicy|mild|milder|not\s+spicy/i.test(text);
+    const lowerText = text.toLowerCase();
+    const oldItem =
+      cart.items.find((i) =>
+        lowerText.split(/\s+/).some((w) => w.length > 3 && i.name.toLowerCase().includes(w))
+      ) ?? cart.items[0];
+
+    const menuRes = await runTracedTool(
+      user,
+      "get_menu",
+      { restaurant_id: cart.restaurant.id, include_blocked: false },
+      traces
+    );
+    const menu = menuRes.data as {
+      dishes: Array<{
+        id: string;
+        name: string;
+        price_inr: number;
+        spice_level: string;
+        guardrail_status: string;
+      }>;
+    };
+    const candidates = menu.dishes.filter(
+      (d) => d.guardrail_status === "ALLOWED" && d.id !== oldItem.dish_id
+    );
+    const replacement =
+      (wantMild
+        ? candidates.find((d) => d.spice_level === "MILD") ??
+          candidates.find((d) => d.spice_level === "MEDIUM")
+        : candidates[0]) ?? candidates[0];
+
+    if (!replacement) {
+      return {
+        reply: `I couldn't find another safe replacement on **${cart.restaurant.name}**'s menu under your current food preferences.`,
+        traces,
+        suggested_actions: ["Find another restaurant", "View my cart"],
+        weather_condition: weather,
+      };
+    }
+
+    await updateCartItemQuantity(user, oldItem.dish_id, 0);
+    await runTracedTool(
+      user,
+      "add_to_cart",
+      { dish_id: replacement.id, quantity: oldItem.quantity, replace_cart: false },
+      traces
+    );
+
+    return {
+      reply: `Swapped **${oldItem.name}** for **${oldItem.quantity}× ${replacement.name}** (${replacement.spice_level.toLowerCase()}, ₹${replacement.price_inr} each) at **${cart.restaurant.name}**.\n\nReply **"Preview my order"** to review your updated total before placing it.`,
+      traces,
+      suggested_actions: ["Preview my order", "View my cart"],
+      weather_condition: weather,
+    };
+  }
+
+  // 6d. Single concise clarifying question when request is genuinely ambiguous
+  const hasSpecificClue =
+    Boolean(detectCuisine(text)) ||
+    Boolean(detectDietFilter(text)) ||
+    Boolean(detectMaxEta(text)) ||
+    Boolean(detectMaxPrice(text)) ||
+    CITY_PATTERNS.some((c) => lower.includes(c.toLowerCase())) ||
+    /\b(biryani|paneer|dosa|idli|pizza|burger|pasta|noodle|momos|salad|dal|roti|thali|curry|rice|soup|sandwich|dessert|coffee|juice|lassi|add|show|find|list|open)\b/i.test(text);
+
+  if (
+    !hasSpecificClue &&
+    /^(?:order(?:\s+me)?\s+(?:food|dinner|lunch|breakfast|snack|something)|i(?:'m|\s+am)\s+hungry|suggest\s+(?:food|something)|what\s+should\s+i\s+eat|kuch\s+khaane?\s+ko\s+batao|bhookh\s+lagi\s+hai)[.!?]*$/i.test(text.trim())
+  ) {
+    return {
+      reply: `What cuisine or budget would you like for your meal in **${user.default_city}** (for example, biryani under ₹300 or something quick and mild)?`,
+      traces,
+      suggested_actions: [
+        `Biryani under ₹300 in ${user.default_city}`,
+        "Vegetarian dinner under ₹350",
+        "Quick meal in 30 mins",
+      ],
       weather_condition: weather,
     };
   }

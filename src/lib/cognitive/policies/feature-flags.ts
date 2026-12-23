@@ -1,8 +1,9 @@
 /**
- * Centralized server-side feature flags for Twiggy Genie 3.0.
- * Defaults are safe and deterministic; experimental capabilities can be toggled via env.
+ * Centralized server-side feature flags for Twiggy Genie 3.0–5.0.
+ * Defaults are safe and deterministic; experimental capabilities remain disabled.
  */
 export interface CognitiveFeatureFlags {
+  // V3 Flags
   ENABLE_COGNITIVE_CORE: boolean;
   ENABLE_TASTE_TWIN: boolean;
   ENABLE_EPISODIC_MEMORY: boolean;
@@ -22,6 +23,31 @@ export interface CognitiveFeatureFlags {
   ENABLE_SUSTAINABILITY: boolean;
   ENABLE_MERCHANT_INTELLIGENCE: boolean;
   ENABLE_NEURAL_EMBEDDINGS: boolean;
+  // V4–V5 Cognitive OS Flags
+  ENABLE_GLOBAL_COGNITIVE_WORKSPACE: boolean;
+  ENABLE_COGNITIVE_EVENT_BUS: boolean;
+  ENABLE_GOAL_MANAGER: boolean;
+  ENABLE_SELECTIVE_ATTENTION: boolean;
+  ENABLE_MEMORY_CONSOLIDATION: boolean;
+  ENABLE_ACTIVE_LEARNING: boolean;
+  ENABLE_CAUSAL_HYPOTHESES: boolean;
+  ENABLE_METACOGNITION: boolean;
+  ENABLE_TEMPORAL_GRAPH_RAG: boolean;
+  ENABLE_AGENT_SWARM: boolean;
+  ENABLE_HIERARCHICAL_PLANNING: boolean;
+  ENABLE_DECISION_DIGITAL_TWIN: boolean;
+  ENABLE_POLICY_EVOLUTION: boolean;
+  ENABLE_FEDERATED_RESEARCH: boolean;
+  ENABLE_DISRUPTION_ASSISTANCE: boolean;
+  ENABLE_EVENT_STUDIO: boolean;
+  ENABLE_STUDENT_MODE: boolean;
+  ENABLE_HOUSEHOLDS: boolean;
+  ENABLE_CULINARY_PASSPORT: boolean;
+  ENABLE_COOKING_COPILOT: boolean;
+  ENABLE_LABEL_SCANNER: boolean;
+  ENABLE_FOOD_SHARE: boolean;
+  ENABLE_OFFLINE_MODE: boolean;
+  ENABLE_COGNITIVE_IMMUNE_SYSTEM: boolean;
 }
 
 function flag(name: string, defaultValue: boolean): boolean {
@@ -43,19 +69,44 @@ export function getCognitiveFeatureFlags(): CognitiveFeatureFlags {
     ENABLE_GENIE_REFLECTION: flag("ENABLE_GENIE_REFLECTION", true),
     ENABLE_ROUTINE_PREDICTION: flag("ENABLE_ROUTINE_PREDICTION", true),
     ENABLE_ADAPTIVE_LEARNING: flag("ENABLE_ADAPTIVE_LEARNING", true),
-    ENABLE_CONTEXTUAL_BANDIT: flag("ENABLE_CONTEXTUAL_BANDIT", false), // experimental
+    ENABLE_CONTEXTUAL_BANDIT: flag("ENABLE_CONTEXTUAL_BANDIT", false),
     ENABLE_PANTRY: flag("ENABLE_PANTRY", true),
     ENABLE_WEEKLY_PLANNING: flag("ENABLE_WEEKLY_PLANNING", true),
     ENABLE_GROUP_NEGOTIATION: flag("ENABLE_GROUP_NEGOTIATION", true),
     ENABLE_CURIOSITY_ENGINE: flag("ENABLE_CURIOSITY_ENGINE", true),
     ENABLE_SUSTAINABILITY: flag("ENABLE_SUSTAINABILITY", true),
     ENABLE_MERCHANT_INTELLIGENCE: flag("ENABLE_MERCHANT_INTELLIGENCE", true),
-    ENABLE_NEURAL_EMBEDDINGS:
-      flag("ENABLE_NEURAL_EMBEDDINGS", process.env.RAG_EMBEDDING_PROVIDER === "gemini"),
+    ENABLE_NEURAL_EMBEDDINGS: flag(
+      "ENABLE_NEURAL_EMBEDDINGS",
+      process.env.RAG_EMBEDDING_PROVIDER === "gemini"
+    ),
+    ENABLE_GLOBAL_COGNITIVE_WORKSPACE: flag("ENABLE_GLOBAL_COGNITIVE_WORKSPACE", true),
+    ENABLE_COGNITIVE_EVENT_BUS: flag("ENABLE_COGNITIVE_EVENT_BUS", true),
+    ENABLE_GOAL_MANAGER: flag("ENABLE_GOAL_MANAGER", true),
+    ENABLE_SELECTIVE_ATTENTION: flag("ENABLE_SELECTIVE_ATTENTION", true),
+    ENABLE_MEMORY_CONSOLIDATION: flag("ENABLE_MEMORY_CONSOLIDATION", true),
+    ENABLE_ACTIVE_LEARNING: flag("ENABLE_ACTIVE_LEARNING", true),
+    ENABLE_CAUSAL_HYPOTHESES: flag("ENABLE_CAUSAL_HYPOTHESES", true),
+    ENABLE_METACOGNITION: flag("ENABLE_METACOGNITION", true),
+    ENABLE_TEMPORAL_GRAPH_RAG: flag("ENABLE_TEMPORAL_GRAPH_RAG", true),
+    ENABLE_AGENT_SWARM: flag("ENABLE_AGENT_SWARM", true),
+    ENABLE_HIERARCHICAL_PLANNING: flag("ENABLE_HIERARCHICAL_PLANNING", true),
+    ENABLE_DECISION_DIGITAL_TWIN: flag("ENABLE_DECISION_DIGITAL_TWIN", true),
+    ENABLE_POLICY_EVOLUTION: flag("ENABLE_POLICY_EVOLUTION", true),
+    ENABLE_FEDERATED_RESEARCH: flag("ENABLE_FEDERATED_RESEARCH", false), // research-only, disabled by default
+    ENABLE_DISRUPTION_ASSISTANCE: flag("ENABLE_DISRUPTION_ASSISTANCE", true),
+    ENABLE_EVENT_STUDIO: flag("ENABLE_EVENT_STUDIO", true),
+    ENABLE_STUDENT_MODE: flag("ENABLE_STUDENT_MODE", true),
+    ENABLE_HOUSEHOLDS: flag("ENABLE_HOUSEHOLDS", true),
+    ENABLE_CULINARY_PASSPORT: flag("ENABLE_CULINARY_PASSPORT", true),
+    ENABLE_COOKING_COPILOT: flag("ENABLE_COOKING_COPILOT", true),
+    ENABLE_LABEL_SCANNER: flag("ENABLE_LABEL_SCANNER", true),
+    ENABLE_FOOD_SHARE: flag("ENABLE_FOOD_SHARE", true),
+    ENABLE_OFFLINE_MODE: flag("ENABLE_OFFLINE_MODE", true),
+    ENABLE_COGNITIVE_IMMUNE_SYSTEM: flag("ENABLE_COGNITIVE_IMMUNE_SYSTEM", true),
   };
 }
 
 export function isFeatureEnabled(key: keyof CognitiveFeatureFlags): boolean {
   return getCognitiveFeatureFlags()[key];
 }
-

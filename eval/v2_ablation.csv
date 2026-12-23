@@ -1,4 +1,4 @@
 mode,precision_at_5,recall_at_5,mrr,ndcg_at_5,allergen_violations,avg_latency_ms
-keyword,1,1,1,1,0,17
-vector,1,1,1,1,0,17
+keyword,1,1,1,1,0,18
+vector,1,1,1,1,0,15
 hybrid,1,1,1,1,0,15

@@ -4,12 +4,14 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   BarChart3,
   Camera,
+  ChevronDown,
   CloudRain,
   Compass,
   Home,
   MessageSquare,
   Mic,
   Send,
+  Settings,
   Shield,
   ShieldAlert,
   ShieldCheck,
@@ -19,24 +21,27 @@ import {
   Sun,
   Truck,
   User,
+  Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 import {
-  ALL_ALLERGEN_TAGS,
   ALL_DIET_PREFERENCES,
   ALL_WEATHER_CONDITIONS,
-  type AllergenTag,
   type CartView,
   type DietPreference,
   type OrderRecord,
+  type ToolTraceEvent,
   type UserProfile,
   type WeatherCondition,
 } from "@/lib/types";
 import { CartDrawer } from "./CartDrawer";
 import { HomeHero } from "./HomeHero";
 import { MarkdownText } from "./MarkdownText";
+import { McpConsole } from "./McpConsole";
 import { MealStudioHub } from "./MealStudioHub";
 import { MyGenieHub } from "./MyGenieHub";
+import { OpsAdminHub } from "./OpsAdminHub";
 import { VisionModal } from "./VisionModal";
 import { BrandLogo, GenieAvatar } from "./ui/BrandMark";
 import { EmptyState, ThemeToggle } from "./ui/Glass";
@@ -48,6 +53,30 @@ interface ChatMessage {
   role: "user" | "assistant";
   content: string;
   streaming?: boolean;
+  traces?: ToolTraceEvent[];
+  orderId?: string;
+}
+
+const TOOL_LABELS: Record<string, string> = {
+  search_restaurants: "Searched restaurants",
+  get_menu: "Checked menu",
+  add_to_cart: "Updated cart",
+  view_cart: "Viewed cart",
+  preview_order: "Prepared preview",
+  place_order: "Placed order",
+  track_order: "Checked order status",
+  cancel_order: "Cancelled order",
+};
+
+function stripMarkdownForSpeech(text: string): string {
+  return text
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/\*([^*]+)\*/g, "$1")
+    .replace(/[#>*_~]/g, "")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 const QUICK_PROMPTS = [
@@ -66,7 +95,7 @@ function formatLabel(raw: string): string {
     .join(" ");
 }
 
-type TabKey = "home" | "chat" | "intelligence" | "explore" | "insights" | "orders";
+type TabKey = "home" | "chat" | "intelligence" | "explore" | "insights" | "orders" | "manage";
 
 export function GenieWorkspace() {
   const [token, setToken] = useState<string>("");
@@ -75,6 +104,7 @@ export function GenieWorkspace() {
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [weather, setWeather] = useState<WeatherCondition>("CLEAR");
   const [tab, setTab] = useState<TabKey>("home");
+  const [manageView, setManageView] = useState<"ops" | "tools">("ops");
   const [explorePreset, setExplorePreset] = useState<{ query?: string; diet?: string }>({});
   const [darkMode, setDarkMode] = useState(false);
 
@@ -93,8 +123,20 @@ export function GenieWorkspace() {
 
   const [cartOpen, setCartOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [profileTab, setProfileTab] = useState<"prefs" | "account">("prefs");
+  const [allergenInput, setAllergenInput] = useState("");
+  const [cityInput, setCityInput] = useState("");
+  const [addressInput, setAddressInput] = useState("");
+  const [budgetInput, setBudgetInput] = useState("6000");
+  const [authMode, setAuthMode] = useState<"login" | "signup">("login");
+  const [authName, setAuthName] = useState("");
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
   const [visionOpen, setVisionOpen] = useState(false);
   const [listening, setListening] = useState(false);
+  const [ttsEnabled, setTtsEnabled] = useState(false);
+  const [expandedTraceIds, setExpandedTraceIds] = useState<Record<string, boolean>>({});
   const [voiceLang, setVoiceLang] = useState<"en-IN" | "hi-IN" | "te-IN">("en-IN");
   const [toast, setToast] = useState<{ msg: string; tone: "ok" | "error" } | null>(null);
 
@@ -161,7 +203,7 @@ export function GenieWorkspace() {
 
   async function mintFreshEvalToken(overrides?: {
     diet?: DietPreference;
-    allergens?: AllergenTag[];
+    allergens?: string[];
     city?: string;
     name?: string;
   }) {
@@ -189,10 +231,78 @@ export function GenieWorkspace() {
     if (cRes.ok) setCart(await cRes.json());
   }
 
+  useEffect(() => {
+    if (user?.default_city) setCityInput(user.default_city);
+    if (user) {
+      setAddressInput(user.delivery_address || "");
+      setBudgetInput(String(user.monthly_budget_inr || 6000));
+    }
+  }, [user?.default_city, user?.delivery_address, user?.monthly_budget_inr, user]);
+
+  function speakText(text: string) {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      showToast("Voice playback is not supported in this browser.", "error");
+      return;
+    }
+    try {
+      window.speechSynthesis.cancel();
+      const cleaned = stripMarkdownForSpeech(text);
+      if (!cleaned) return;
+      const utter = new SpeechSynthesisUtterance(cleaned.slice(0, 600));
+      utter.lang = voiceLang;
+      utter.rate = 1;
+      window.speechSynthesis.speak(utter);
+    } catch {
+      // Ignore browser speech synthesis failures
+    }
+  }
+
+  async function handleAccountSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setAuthBusy(true);
+    try {
+      const endpoint = authMode === "signup" ? "/api/auth/signup" : "/api/auth/login";
+      const body =
+        authMode === "signup"
+          ? {
+              name: authName.trim() || undefined,
+              email: authEmail.trim(),
+              password: authPassword,
+              diet: user?.diet_preference,
+              allergens: user?.allergens,
+              city: user?.default_city,
+              address: addressInput.trim() || undefined,
+              budget: Number(budgetInput) || undefined,
+            }
+          : { email: authEmail.trim(), password: authPassword };
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        showToast(json.message || "Authentication failed.", "error");
+        return;
+      }
+      setAuthPassword("");
+      await loadSession(json.token);
+      setProfileTab("prefs");
+      showToast(
+        authMode === "signup" ? "Account created and signed in!" : "Welcome back! Cart & orders loaded.",
+        "ok"
+      );
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
   async function updatePolicy(patch: {
     diet_preference?: DietPreference;
-    allergens?: AllergenTag[];
+    allergens?: string[];
     default_city?: string;
+    delivery_address?: string | null;
+    monthly_budget_inr?: number;
   }) {
     if (!token) return;
     const res = await fetch("/api/profile", {
@@ -304,6 +414,8 @@ export function GenieWorkspace() {
       const decoder = new TextDecoder();
       let buffer = "";
 
+      let streamedReply = "";
+      let placedOrderInTurn: string | null = null;
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
@@ -319,8 +431,16 @@ export function GenieWorkspace() {
           const evtName = eventMatch[1].trim();
           const payload = JSON.parse(dataMatch[1]);
 
-          if (evtName === "token") {
+          if (evtName === "trace") {
+            const traceEvt = payload as ToolTraceEvent;
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === asstId ? { ...m, traces: [...(m.traces || []), traceEvt] } : m
+              )
+            );
+          } else if (evtName === "token") {
             const delta = String(payload.delta || "");
+            streamedReply += delta;
             setMessages((prev) =>
               prev.map((m) =>
                 m.id === asstId ? { ...m, content: m.content + delta } : m
@@ -332,6 +452,9 @@ export function GenieWorkspace() {
             if (payload.weather_condition) setWeather(payload.weather_condition);
             if (payload.suggested_actions) setSuggestedActions(payload.suggested_actions);
             if (payload.active_order_id) {
+              if (payload.active_order_id !== activeOrderId) {
+                placedOrderInTurn = String(payload.active_order_id);
+              }
               setActiveOrderId(payload.active_order_id);
               const oRes = await fetch("/api/orders", {
                 headers: { Authorization: `Bearer ${token}` },
@@ -354,8 +477,15 @@ export function GenieWorkspace() {
       }
 
       setMessages((prev) =>
-        prev.map((m) => (m.id === asstId ? { ...m, streaming: false } : m))
+        prev.map((m) =>
+          m.id === asstId
+            ? { ...m, streaming: false, ...(placedOrderInTurn ? { orderId: placedOrderInTurn } : {}) }
+            : m
+        )
       );
+      if (ttsEnabled && streamedReply.trim()) {
+        speakText(streamedReply);
+      }
     } finally {
       setSending(false);
     }
@@ -496,6 +626,7 @@ export function GenieWorkspace() {
                 label: `Orders${orders.length ? ` (${orders.length})` : ""}`,
                 icon: Truck,
               },
+              { key: "manage", label: "Manage", icon: Settings },
             ] as Array<{ key: TabKey; label: string; icon: React.ComponentType<{ className?: string }> }>
           ).map((item) => {
             const Icon = item.icon;
@@ -569,9 +700,9 @@ export function GenieWorkspace() {
         )}
 
         {tab === "chat" && (
-          <div className="mx-auto max-w-4xl">
-            {/* Clean Conversational Chat */}
-            <section className="flex flex-col rounded-3xl glass-panel overflow-hidden h-[calc(100vh-12.5rem)] min-h-[540px]">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            {/* Conversational Chat */}
+            <section className="lg:col-span-8 flex flex-col rounded-3xl glass-panel overflow-hidden h-[calc(100vh-12.5rem)] min-h-[540px]">
               {/* Messages */}
               <div className="flex-1 overflow-y-auto p-5 space-y-4">
                 {messages.map((m) => (
@@ -588,13 +719,81 @@ export function GenieWorkspace() {
                       className={`max-w-[85%] rounded-2xl px-4 py-3 ${
                         m.role === "user"
                           ? "btn-gradient text-white text-sm shadow-md"
-                          : "surface-readable text-stone-800 dark:text-stone-100 shadow-sm"
+                          : "surface-readable text-stone-800 dark:text-stone-100 shadow-sm space-y-2.5"
                       }`}
                     >
                       {m.role === "user" ? (
                         <p>{m.content}</p>
                       ) : (
-                        <MarkdownText content={m.content || (m.streaming ? "Finding the best options..." : "")} />
+                        <>
+                          <MarkdownText content={m.content || (m.streaming ? "Finding the best options..." : "")} />
+
+                          {/* Compact readable activity steps + read-aloud button */}
+                          {!m.streaming && (m.traces?.length || m.content) && (
+                            <div className="pt-1.5 border-t border-stone-200/60 dark:border-white/10 flex flex-wrap items-center gap-2 text-[11px] text-stone-500 dark:text-stone-400">
+                              {m.traces && m.traces.length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setExpandedTraceIds((prev) => ({
+                                      ...prev,
+                                      [m.id]: !prev[m.id],
+                                    }))
+                                  }
+                                  className="inline-flex items-center gap-1 rounded-full border border-stone-200/80 dark:border-white/15 px-2 py-0.5 hover:border-[#FF6B35]/60 hover:text-stone-800 dark:hover:text-stone-100 transition"
+                                >
+                                  <span>{m.traces.length} {m.traces.length === 1 ? "step" : "steps"}</span>
+                                  <ChevronDown
+                                    className={`w-3 h-3 transition-transform ${
+                                      expandedTraceIds[m.id] ? "rotate-180" : ""
+                                    }`}
+                                  />
+                                </button>
+                              )}
+                              {m.content && (
+                                <button
+                                  type="button"
+                                  onClick={() => speakText(m.content)}
+                                  aria-label="Read reply aloud"
+                                  className="inline-flex items-center gap-1 rounded-full border border-stone-200/80 dark:border-white/15 px-2 py-0.5 hover:border-[#FF6B35]/60 hover:text-stone-800 dark:hover:text-stone-100 transition"
+                                >
+                                  <Volume2 className="w-3 h-3" />
+                                  <span>Listen</span>
+                                </button>
+                              )}
+                            </div>
+                          )}
+
+                          {m.traces && expandedTraceIds[m.id] && (
+                            <ul className="space-y-1 rounded-xl bg-stone-100/80 dark:bg-white/5 px-3 py-2 text-[11px]">
+                              {m.traces.map((tr) => (
+                                <li key={tr.id} className="flex items-start gap-2">
+                                  <span className={tr.ok ? "text-emerald-600 dark:text-emerald-400" : "text-red-500"}>
+                                    {tr.ok ? "✓" : "✕"}
+                                  </span>
+                                  <span className="text-stone-700 dark:text-stone-200">
+                                    <strong>{TOOL_LABELS[tr.tool] || formatLabel(tr.tool)}</strong>
+                                    {tr.summary ? ` — ${tr.summary}` : ""}
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+
+                          {m.orderId && token && (
+                            <div className="pt-2">
+                              <OrderTrackerCard
+                                orderId={m.orderId}
+                                token={token}
+                                onCancelled={(updated) =>
+                                  setOrders((prev) =>
+                                    prev.map((o) => (o.id === updated.id ? updated : o))
+                                  )
+                                }
+                              />
+                            </div>
+                          )}
+                        </>
                       )}
                     </div>
                   </div>
@@ -657,6 +856,26 @@ export function GenieWorkspace() {
                 >
                   <Mic className="w-4 h-4" />
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !ttsEnabled;
+                    setTtsEnabled(next);
+                    if (!next && typeof window !== "undefined" && "speechSynthesis" in window) {
+                      window.speechSynthesis.cancel();
+                    }
+                    showToast(next ? "Voice replies enabled." : "Voice replies muted.", "ok");
+                  }}
+                  title={ttsEnabled ? "Mute voice replies" : "Read Genie replies aloud"}
+                  aria-label="Toggle voice replies"
+                  className={`rounded-xl border px-3 py-2.5 transition ${
+                    ttsEnabled
+                      ? "bg-emerald-600 border-emerald-600 text-white"
+                      : "bg-white/80 dark:bg-white/5 border-stone-200 dark:border-white/15 text-stone-600 dark:text-stone-300 hover:border-brand-400"
+                  }`}
+                >
+                  {ttsEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+                </button>
                 <input
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
@@ -674,6 +893,74 @@ export function GenieWorkspace() {
                 </button>
               </form>
             </section>
+
+            {/* Live Cart Side Panel (Desktop) */}
+            <aside className="hidden lg:flex lg:col-span-4 flex-col rounded-3xl glass-panel overflow-hidden h-[calc(100vh-12.5rem)] min-h-[540px]">
+              <div className="px-5 py-4 border-b border-stone-200/60 dark:border-white/10 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <ShoppingBag className="w-4 h-4 text-[#FF6B35]" />
+                  <h3 className="text-sm font-bold text-stone-900 dark:text-[#FFF8F0]">Your Cart</h3>
+                </div>
+                <span className="text-xs font-semibold text-stone-500 dark:text-stone-400">
+                  {cart?.item_count ?? 0} {(cart?.item_count ?? 0) === 1 ? "item" : "items"}
+                </span>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
+                {!cart || cart.items.length === 0 ? (
+                  <div className="h-full flex flex-col items-center justify-center text-center px-4 text-stone-500 dark:text-stone-400">
+                    <ShoppingBag className="w-8 h-8 mb-2 opacity-40" />
+                    <p className="text-xs font-medium">Your cart is empty</p>
+                    <p className="text-[11px] mt-1">
+                      Ask Genie to add a dish and it will appear here live.
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    {cart.restaurant && (
+                      <div className="text-xs font-semibold text-[#C2410C] dark:text-[#FFB347] pb-1">
+                        {cart.restaurant.name} · {cart.eta?.total_eta_mins ?? cart.restaurant.eta_mins} mins
+                      </div>
+                    )}
+                    {cart.items.map((item) => (
+                      <div
+                        key={item.dish_id}
+                        className="rounded-xl bg-white/75 dark:bg-white/5 border border-stone-200/60 dark:border-white/10 px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <div className="font-semibold text-stone-900 dark:text-[#FFF8F0] truncate">
+                            {item.name}
+                          </div>
+                          <div className="text-[11px] text-stone-500 dark:text-stone-400">
+                            {item.quantity} × ₹{item.unit_price_inr}
+                          </div>
+                        </div>
+                        <span className="font-bold text-stone-800 dark:text-stone-100 shrink-0">
+                          ₹{item.line_total_inr}
+                        </span>
+                      </div>
+                    ))}
+                  </>
+                )}
+              </div>
+
+              <div className="p-4 border-t border-stone-200/60 dark:border-white/10 space-y-2.5 bg-white/50 dark:bg-black/20">
+                <div className="flex items-center justify-between text-xs text-stone-600 dark:text-stone-300">
+                  <span>Total (incl. fees &amp; GST)</span>
+                  <span className="text-sm font-bold text-stone-900 dark:text-[#FFF8F0]">
+                    ₹{cart?.pricing.total_inr ?? 0}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCartOpen(true)}
+                  disabled={!cart || cart.items.length === 0}
+                  className="w-full rounded-xl btn-gradient py-2.5 text-xs font-semibold text-white disabled:opacity-40"
+                >
+                  Review &amp; Place Order
+                </button>
+              </div>
+            </aside>
           </div>
         )}
 
@@ -730,6 +1017,50 @@ export function GenieWorkspace() {
                   }
                 />
               ))
+            )}
+          </div>
+        )}
+
+        {tab === "manage" && user && token && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap gap-2">
+              <button
+                onClick={() => setManageView("ops")}
+                className={`rounded-xl px-4 py-2 text-xs font-semibold border transition ${
+                  manageView === "ops"
+                    ? "btn-gradient text-white border-transparent shadow-md"
+                    : "glass-panel text-stone-700 dark:text-stone-200 hover:border-brand-400"
+                }`}
+              >
+                Restaurant &amp; Admin
+              </button>
+              <button
+                onClick={() => setManageView("tools")}
+                className={`rounded-xl px-4 py-2 text-xs font-semibold border transition ${
+                  manageView === "tools"
+                    ? "btn-gradient text-white border-transparent shadow-md"
+                    : "glass-panel text-stone-700 dark:text-stone-200 hover:border-brand-400"
+                }`}
+              >
+                Integrations &amp; Tools
+              </button>
+            </div>
+            {manageView === "ops" ? (
+              <OpsAdminHub
+                token={token}
+                userRole={user.role}
+                onSwitchToken={async (demoTok) => {
+                  const ok = await loadSession(demoTok);
+                  if (ok) showToast("Switched account role.", "ok");
+                  else showToast("Account not available.", "error");
+                }}
+                onToast={showToast}
+              />
+            ) : (
+              <McpConsole
+                token={token}
+                onMintNewToken={() => mintFreshEvalToken()}
+              />
             )}
           </div>
         )}
@@ -821,7 +1152,97 @@ export function GenieWorkspace() {
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="p-5 space-y-4">
+            <div className="px-5 pt-3 flex gap-2 border-b border-stone-200/70 dark:border-white/10">
+              <button
+                type="button"
+                onClick={() => setProfileTab("prefs")}
+                className={`pb-2.5 px-2 text-xs font-semibold border-b-2 transition ${
+                  profileTab === "prefs"
+                    ? "border-[#FF6B35] text-stone-900 dark:text-white"
+                    : "border-transparent text-stone-500 dark:text-stone-400"
+                }`}
+              >
+                Preferences
+              </button>
+              <button
+                type="button"
+                onClick={() => setProfileTab("account")}
+                className={`pb-2.5 px-2 text-xs font-semibold border-b-2 transition ${
+                  profileTab === "account"
+                    ? "border-[#FF6B35] text-stone-900 dark:text-white"
+                    : "border-transparent text-stone-500 dark:text-stone-400"
+                }`}
+              >
+                Account (Log In / Sign Up)
+              </button>
+            </div>
+            {profileTab === "account" ? (
+              <form onSubmit={handleAccountSubmit} className="p-5 space-y-3">
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setAuthMode("login")}
+                    className={`flex-1 rounded-xl py-2 text-xs font-semibold border transition ${
+                      authMode === "login"
+                        ? "btn-gradient text-white border-transparent"
+                        : "border-stone-200 dark:border-white/15 text-stone-700 dark:text-stone-200"
+                    }`}
+                  >
+                    Log In
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAuthMode("signup")}
+                    className={`flex-1 rounded-xl py-2 text-xs font-semibold border transition ${
+                      authMode === "signup"
+                        ? "btn-gradient text-white border-transparent"
+                        : "border-stone-200 dark:border-white/15 text-stone-700 dark:text-stone-200"
+                    }`}
+                  >
+                    Sign Up
+                  </button>
+                </div>
+                {authMode === "signup" && (
+                  <input
+                    type="text"
+                    value={authName}
+                    onChange={(e) => setAuthName(e.target.value)}
+                    placeholder="Full name"
+                    className="w-full rounded-xl border border-stone-200 dark:border-white/15 bg-white/80 dark:bg-white/5 px-3 py-2 text-xs text-stone-900 dark:text-white"
+                  />
+                )}
+                <input
+                  type="email"
+                  required
+                  value={authEmail}
+                  onChange={(e) => setAuthEmail(e.target.value)}
+                  placeholder="Email address"
+                  className="w-full rounded-xl border border-stone-200 dark:border-white/15 bg-white/80 dark:bg-white/5 px-3 py-2 text-xs text-stone-900 dark:text-white"
+                />
+                <input
+                  type="password"
+                  required
+                  minLength={authMode === "signup" ? 8 : 1}
+                  value={authPassword}
+                  onChange={(e) => setAuthPassword(e.target.value)}
+                  placeholder={authMode === "signup" ? "Password (min 8 chars)" : "Password"}
+                  className="w-full rounded-xl border border-stone-200 dark:border-white/15 bg-white/80 dark:bg-white/5 px-3 py-2 text-xs text-stone-900 dark:text-white"
+                />
+                <button
+                  type="submit"
+                  disabled={authBusy}
+                  className="w-full rounded-xl btn-gradient py-2.5 text-xs font-semibold text-white disabled:opacity-50"
+                >
+                  {authBusy ? "Please wait..." : authMode === "signup" ? "Create Account" : "Log In"}
+                </button>
+                {user.email && !user.email.endsWith("@twiggy.local") && (
+                  <p className="text-[11px] text-emerald-600 dark:text-emerald-400">
+                    Currently signed in as {user.email}
+                  </p>
+                )}
+              </form>
+            ) : (
+            <div className="p-5 space-y-4 max-h-[70vh] overflow-y-auto">
               <div>
                 <label className="text-xs font-semibold text-stone-700 dark:text-stone-200 block mb-1.5">
                   Diet Preference
@@ -844,47 +1265,165 @@ export function GenieWorkspace() {
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-stone-700 dark:text-stone-200 block mb-1.5">
+                <label
+                  htmlFor="custom-allergen-input"
+                  className="text-xs font-semibold text-stone-700 dark:text-stone-200 block mb-1.5"
+                >
                   Allergies to Avoid
                 </label>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {ALL_ALLERGEN_TAGS.map((alg) => {
-                    const active = user.allergens.includes(alg);
-                    return (
-                      <button
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const entries = allergenInput
+                      .split(",")
+                      .map((s) => s.trim())
+                      .filter(Boolean);
+                    if (!entries.length) return;
+                    const next = Array.from(new Set([...user.allergens, ...entries]));
+                    setAllergenInput("");
+                    void updatePolicy({ allergens: next });
+                  }}
+                  className="flex gap-2"
+                >
+                  <input
+                    id="custom-allergen-input"
+                    type="text"
+                    value={allergenInput}
+                    onChange={(e) => setAllergenInput(e.target.value)}
+                    placeholder="Type allergic item(s), e.g. Peanuts, Mushroom"
+                    className="flex-1 min-w-0 rounded-xl border border-stone-200 dark:border-white/15 bg-white/80 dark:bg-white/5 px-3 py-2 text-xs text-stone-900 dark:text-white placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-[#FF6B35]/50"
+                  />
+                  <button
+                    type="submit"
+                    className="rounded-xl btn-gradient px-3.5 py-2 text-xs font-semibold text-white shrink-0"
+                  >
+                    Add
+                  </button>
+                </form>
+                {user.allergens.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5 mt-2">
+                    {user.allergens.map((alg) => (
+                      <span
                         key={alg}
-                        onClick={() => {
-                          const next = active
-                            ? user.allergens.filter((a) => a !== alg)
-                            : [...user.allergens, alg];
-                          void updatePolicy({ allergens: next });
-                        }}
-                        className={`rounded-xl px-2.5 py-1.5 text-[11px] font-semibold border text-left transition ${
-                          active
-                            ? "bg-red-600 text-white border-red-600"
-                            : "bg-white/80 dark:bg-white/5 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-white/15 hover:border-stone-300"
-                        }`}
+                        className="inline-flex items-center gap-1 rounded-full bg-red-600/90 text-white px-2.5 py-1 text-[11px] font-semibold"
                       >
-                        {active ? "Avoid: " : ""}{formatLabel(alg)}
-                      </button>
-                    );
-                  })}
-                </div>
+                        Avoid: {formatLabel(alg)}
+                        <button
+                          type="button"
+                          aria-label={`Remove ${formatLabel(alg)}`}
+                          onClick={() => {
+                            const next = user.allergens.filter((a) => a !== alg);
+                            void updatePolicy({ allergens: next });
+                          }}
+                          className="hover:text-red-200"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-1.5">
+                    No allergies added yet. Press Enter or Add to block an item.
+                  </p>
+                )}
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-stone-700 dark:text-stone-200 block mb-1.5">
+                <label
+                  htmlFor="custom-city-input"
+                  className="text-xs font-semibold text-stone-700 dark:text-stone-200 block mb-1.5"
+                >
                   Delivery City
                 </label>
-                <select
-                  value={user.default_city}
-                  onChange={(e) => updatePolicy({ default_city: e.target.value })}
-                  className="w-full rounded-xl border border-stone-200 dark:border-white/15 bg-white/80 dark:bg-white/5 px-3 py-2 text-xs text-stone-900 dark:text-white"
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const trimmed = cityInput.trim();
+                    if (trimmed && trimmed !== user.default_city) {
+                      void updatePolicy({ default_city: trimmed });
+                    }
+                  }}
+                  className="flex gap-2"
                 >
-                  {["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Pune", "Chennai"].map((c) => (
-                    <option key={c} value={c} className="bg-white dark:bg-[#211916]">{c}</option>
-                  ))}
-                </select>
+                  <input
+                    id="custom-city-input"
+                    type="text"
+                    list="delivery-city-suggestions"
+                    value={cityInput}
+                    onChange={(e) => setCityInput(e.target.value)}
+                    onBlur={() => {
+                      const trimmed = cityInput.trim();
+                      if (trimmed && trimmed !== user.default_city) {
+                        void updatePolicy({ default_city: trimmed });
+                      }
+                    }}
+                    placeholder="Enter any city"
+                    className="flex-1 min-w-0 rounded-xl border border-stone-200 dark:border-white/15 bg-white/80 dark:bg-white/5 px-3 py-2 text-xs text-stone-900 dark:text-white placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-[#FF6B35]/50"
+                  />
+                  <datalist id="delivery-city-suggestions">
+                    {["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Pune", "Chennai"].map((c) => (
+                      <option key={c} value={c} />
+                    ))}
+                  </datalist>
+                  <button
+                    type="submit"
+                    className="rounded-xl border border-stone-300 dark:border-white/20 px-3 py-2 text-xs font-semibold text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-white/10 shrink-0"
+                  >
+                    Save
+                  </button>
+                </form>
+                <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-1.5">
+                  You can enter any city. Current partner restaurants are listed in Bengaluru, Mumbai, Delhi, Hyderabad, Pune &amp; Chennai.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div className="sm:col-span-2">
+                  <label
+                    htmlFor="delivery-address-input"
+                    className="text-xs font-semibold text-stone-700 dark:text-stone-200 block mb-1"
+                  >
+                    Delivery Address
+                  </label>
+                  <input
+                    id="delivery-address-input"
+                    type="text"
+                    value={addressInput}
+                    onChange={(e) => setAddressInput(e.target.value)}
+                    onBlur={() => {
+                      const val = addressInput.trim() || null;
+                      if (val !== (user.delivery_address || null)) {
+                        void updatePolicy({ delivery_address: val });
+                      }
+                    }}
+                    placeholder="Street, apartment, landmark"
+                    className="w-full rounded-xl border border-stone-200 dark:border-white/15 bg-white/80 dark:bg-white/5 px-3 py-2 text-xs text-stone-900 dark:text-white placeholder:text-stone-400"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="default-budget-input"
+                    className="text-xs font-semibold text-stone-700 dark:text-stone-200 block mb-1"
+                  >
+                    Budget (₹)
+                  </label>
+                  <input
+                    id="default-budget-input"
+                    type="number"
+                    min={1}
+                    max={1000000}
+                    value={budgetInput}
+                    onChange={(e) => setBudgetInput(e.target.value)}
+                    onBlur={() => {
+                      const num = Math.round(Number(budgetInput));
+                      if (Number.isFinite(num) && num >= 1 && num !== user.monthly_budget_inr) {
+                        void updatePolicy({ monthly_budget_inr: num });
+                      }
+                    }}
+                    className="w-full rounded-xl border border-stone-200 dark:border-white/15 bg-white/80 dark:bg-white/5 px-3 py-2 text-xs text-stone-900 dark:text-white"
+                  />
+                </div>
               </div>
 
               <div className="pt-2 border-t border-stone-200 dark:border-white/10 flex items-center justify-end gap-2">
@@ -906,6 +1445,7 @@ export function GenieWorkspace() {
                 </button>
               </div>
             </div>
+            )}
           </div>
         </div>
       )}

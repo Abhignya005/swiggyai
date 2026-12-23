@@ -36,7 +36,7 @@ export interface UserConsentSettings {
 
 export interface ConstraintSet {
   diet_preference: DietPreference;
-  allergens: AllergenTag[];
+  allergens: string[];
   strict_allergy_mode: boolean;
   max_budget_inr?: number;
   min_people?: number;

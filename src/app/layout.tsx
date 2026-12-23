@@ -5,6 +5,7 @@ export const metadata: Metadata = {
   title: "Twiggy Genie — Food That Understands You",
   description:
     "Discover dishes tailored to your cravings, diet, allergies, budget, and plans — order easily and track your meal live.",
+  manifest: "/manifest.json",
 };
 
 const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('tg_theme');var d=t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.classList.add('dark');else document.documentElement.classList.remove('dark');}catch(e){}})();`;

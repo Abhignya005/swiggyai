@@ -1,54 +1,83 @@
-# Twiggy Genie 2.0: Zero-Trust Agentic MCP Food Commerce
+# Twiggy Genie: Zero-Trust Agentic MCP Food Commerce
 
 > **India AI Open Round 2** · Owner: **Bodikela Abhignya** · Live Link SLA: **31 Jan 2027**
 
-Twiggy Genie 2.0 is a modular monolith food-commerce platform built on **Next.js 15, TypeScript, Neon PostgreSQL 18.7 (`pgvector`-ready), Gemini `gemini-3.5-flash-lite`, and Streamable HTTP MCP (`/mcp`)**. It treats AI assistants as **untrusted planners** over a **deterministic safety kernel**.
+Twiggy Genie is a unified single-website food-commerce platform built on **Next.js 15, TypeScript, Neon PostgreSQL 18.7 (`pgvector`-ready), Gemini `gemini-3.5-flash-lite` (with OpenAI/OpenRouter & deterministic fallback), and Streamable HTTP MCP (`/mcp`)**. It treats AI assistants as **untrusted planners** over a **deterministic safety kernel**.
+
+## Getting a Test Token for Automated Evaluation (`/mcp`)
+
+Call `POST /api/eval/token` with any user profile to provision a fresh isolated user + cart and receive a scoped Bearer token usable on `/mcp` and all REST routes:
+
+```bash
+curl -sS -X POST http://localhost:3000/api/eval/token \
+  -H "Content-Type: application/json" \
+  -d '{"diet":"veg","allergens":["peanuts"],"city":"Bengaluru","budget":500}'
+```
+
+Supported profile fields:
+- `diet`: `"veg"` | `"pure_veg"` | `"jain"` | `"vegan"` | `"eggetarian"` | `"nonveg"` (normalizes to `ANY` internally so non-veg users can order both veg and non-veg dishes)
+- `allergens`: array of standard tags (`PEANUTS`, `TREE_NUTS`, `DAIRY`, `GLUTEN`, `SHELLFISH`, `SOY`, `EGG`, `SESAME`) **or custom free-text items** (e.g. `["groundnut", "mushroom"]` — normalized and hard-blocked negation-safely against dish names, tags, and sanitized descriptions)
+- `city`: any city string (partner restaurants are seeded in Bengaluru, Mumbai, Delhi, Hyderabad, Pune, and Chennai)
+- `budget` (or `monthly_budget_inr` / `default_budget_inr`): integer `1..1000000`
+- `address` (or `delivery_address`): optional street address
+
+Response (`201 Created`): returns `{"token": "tg_...", "access_token": "tg_...", "bearer_token": "tg_...", "user": {...}, "expires_at": "...", "mcp_endpoint": "/mcp"}`.
+
+Pass the token on every MCP request:
+
+```http
+Authorization: Bearer <token>
+```
+
+### Connecting MCP Clients (MCP Inspector, Claude Desktop, Cursor)
+
+- **Endpoint:** `https://<your-host>/mcp` (or `http://localhost:3000/mcp`)
+- **Transport:** Streamable HTTP (`POST` JSON-RPC + `GET` SSE stream)
+- **Strict 8-Tool Mode:** set `MCP_LEGACY_STRICT=true` to expose **only** the 8 required contract tools:
+  1. `search_restaurants`
+  2. `get_menu`
+  3. `add_to_cart`
+  4. `view_cart`
+  5. `preview_order` (returns single-use SHA-256-bound `confirmation_id`)
+  6. `place_order` (requires valid unexpired `confirmation_id`)
+  7. `track_order`
+  8. `cancel_order`
+- By default (`MCP_LEGACY_STRICT=false`), `/mcp` exposes all **50** tools with the 8 required tools listed first.
 
 ## Key Capabilities
 
-- **Zero-Trust Commerce Kernel** ([kernel.ts](src/lib/commerce/kernel.ts)): Diet/Jain/allergen firewall (structured tags + negation-safe keywords + Ingredient Knowledge Graph), prompt-injection sanitization & structural fencing (`description_fenced`), SHA-256 `cart_hash`, single-use `confirmation_id` leases, `>₹2,000` step-up gate, transactional idempotency keys, and formal order state machine (`next_transition_at` + immutable `order_events`).
-- **Persistent Auth & RBAC** ([tokens.ts](src/lib/auth/tokens.ts), [rbac.ts](src/lib/auth/rbac.ts)): `HttpOnly`/`SameSite=Lax`/`Secure` cookies + SHA-256 Bearer tokens, same-user token rotation (`/api/auth/renew`), logout revocation, and `CUSTOMER` / `MERCHANT` / `ADMIN` / `EVAL` role separation.
-- **Hybrid RAG Food Discovery** ([hybrid.ts](src/lib/rag/hybrid.ts)): Reciprocal Rank Fusion over lexical + 96-dim semantic n-gram embeddings (optional Gemini embeddings) with hard diet/allergen/availability filters applied **before** ranking.
-- **Multi-Agent Orchestrator & LLM Planners** ([orchestrator.ts](src/lib/agents/orchestrator.ts), [llm-planner.ts](src/lib/chat/llm-planner.ts)): Gemini `gemini-3.5-flash-lite` (`x-goog-api-key`) → OpenAI/OpenRouter fallback → deterministic EN/HI/Hinglish/TE/Te-EN fallback.
-- **Group Ordering & Paise-Exact Budget Optimizer** ([groups.ts](src/lib/commerce/groups.ts), [budget-optimizer.ts](src/lib/commerce/budget-optimizer.ts)): Constraint-based multi-participant feasibility solver (privacy-safe) + integer-paise 0/1 DP knapsack / greedy meal optimizer.
-- **Ingredient Graph, Nutrition, Substitutions & Explainability**: Tri-state allergen graph (`16` ingredients, `72` aliases, `10,013` links), sourced nutrition (`2,700` estimated + `300` intentional `UNKNOWN`), approval-gated substitutions, and grounded reason codes.
-- **GenieGuard AI Security & Observability** ([genieguard.ts](src/lib/security/genieguard.ts), [telemetry.ts](src/lib/observability/telemetry.ts)): Risk classifier, secret redaction, merchant content quarantine, `security_events`, and `request_traces` cost/latency ledger (ADMIN-only).
-- **Personalization Memory, Spending Analytics, Proactive Alerts & Payment Sandbox**: Consent-based preferences, real-order spending summaries with CSV export, deduplicated quiet-hour notifications, and HMAC-SHA256 verified webhook payment adapter (`mock` / `razorpay_test`).
-- **Predictive Delivery ETA** ([eta-predictor.ts](src/lib/ml/eta-predictor.ts)): Clearly-labeled `SYNTHETIC_DEMO` ridge regression (70/15/15 split, `1.52m MAE`, `80%` interval coverage) with deterministic fallback.
-- **Advanced MCP Contract** (`/mcp`): Preserves the **exact 8 core tools** (strict mode via `MCP_LEGACY_STRICT=true`) plus **12 V2 tools** (`20` total by default).
-- **Multilingual Voice UI**: English, Hindi, Hinglish, Telugu, Telugu-English + browser-native Web Speech STT (review transcript before sending).
+- **Zero-Trust Commerce Kernel** (`src/lib/commerce/kernel.ts`): Deterministic diet/Jain/vegan/allergen firewall (structured tags + negation-safe keywords + custom free-text allergens + Ingredient Knowledge Graph), prompt-injection sanitization & `description_fenced` fencing, SHA-256 `cart_hash`, single-use `confirmation_id` leases (5-min TTL), `>₹2,000` step-up gate, idempotency keys, and `next_transition_at`-driven order lifecycle (`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED` + `CANCELLED`).
+- **Auth, Accounts & RBAC**: Email/password sign-up (`POST /api/auth/signup`) and login (`POST /api/auth/login`) using salted `scrypt` hashing + constant-time verification, `HttpOnly`/`SameSite=Lax`/`Secure` cookies, SHA-256 Bearer tokens, same-user token rotation (`/api/auth/renew`), logout revocation, delivery address & budget fields, and `CUSTOMER` / `MERCHANT` / `ADMIN` / `EVAL` isolation.
+- **Genie Web Agent** (`src/components/GenieWorkspace.tsx`): Streaming SSE chat over the same `invokeMcpTool()` path, multi-turn edits (`"make it two"`, `"double it"`, `"remove ..."`, `"swap X for something less spicy"`), 1-question ambiguity cap, explicit confirmation before `place_order`, collapsible step activity trace, desktop live cart side panel, inline SSE `OrderTrackerCard`, and **bidirectional voice** (Web Speech STT input + `speechSynthesis` TTS output in EN/HI/TE).
+- **Single Unified Website**: Customer views (`Home`, `Ask Genie`, `Meal Studio`, `Explore`, `My Genie`, `Orders`) plus RBAC-gated **Manage** tab (`Restaurant & Admin` + `Integrations & Tools`). Old `/merchant`, `/admin`, and `/developer` routes redirect to `/`.
+- **Hybrid RAG, Multi-Agent & V2–V5 Suite**: **66** API routes, **120** restaurants, **3,000** dishes, group ordering via shared links, paise-exact DP budget optimizer, weather/time-aware suggestions (`GET/POST /api/weather`), Taste Twin & episodic memory, GenieGuard AI security, and PWA shell.
 
-## Quick Start (Windows / macOS / Linux)
+## Quick Start
 
 ```bash
 npm install
-cp .env.example .env.local   # Add Neon DATABASE_URL & GEMINI_API_KEY (never commit .env.local!)
-npm run db:seed              # Idempotent batched seed (120 restaurants, 3,000 dishes, 5 demo accounts)
+cp .env.example .env.local   # Add Neon DATABASE_URL & optional GEMINI_API_KEY (never commit .env.local)
+npm run db:seed              # Idempotent seed (120 restaurants, 3,000 dishes, 5 demo accounts)
 npm run ingest:v2            # Seeds ingredient graph, nutrition, RAG embeddings, synthetic ETA model
 npm run dev                  # Open http://localhost:3000
 ```
 
-## Verification & Evaluation Results
+## Evaluation Results
+
+From [`eval/results.json`](eval/results.json) (original M6 harness against `/mcp` and the deterministic commerce kernel) plus expanded V2–V5 suites:
 
 | Suite | Result | Details |
 | --- | --- | --- |
-| `npm run typecheck` | ✅ PASS | Strict TypeScript (`0` errors) |
-| `npm run build` | ✅ PASS | All **36** App Router routes + `/` (`127 kB` First Load JS) |
-| `npm run test:kernel` | ✅ PASS | Sanitizer, negation-safe allergen, leases, replay, cancel, isolation |
-| `npm run eval:run` (Original M6) | ✅ **55 / 55 (100%)** | 40/40 intents, 15/15 traps, `0` leaks, `p50=32ms`, `p95=59ms` |
-| `npm run eval:v2` (V2 Expanded) | ✅ **600 / 600 (100%)** | 100 intent, 100 security, 100 diet/allergen, 50 multilingual, 75 checkout/HMAC, 50 FSM/RL, 50 fallback, 75 RAG (`0` violations) |
+| `npm run typecheck` | PASS | Strict TypeScript (`0` errors) |
+| `npm run test:kernel` | PASS | Sanitizer, negation-safe allergens, leases, replay, cancel, isolation |
+| `npm run eval:run` (M6 Core) | **55 / 55 (100%)** | **40/40** intents · **15/15** adversarial traps · **0** policy violations · **1.87** avg tool calls (`103` total) · **p50 = 32 ms**, **p95 = 59 ms** · **$0.00** (`deterministic+mcp-direct`) |
+| `npm run eval:v2` | **600 / 600 (100%)** | Intent, security, diet/allergen, multilingual, checkout/HMAC, FSM/RL, fallback, RAG (`0` violations) |
+| `npm run eval:v3` | **1,200 / 1,200 (100%)** | Cognitive layer, memory, Taste Twin, simulation, reflection, recovery |
+| `npm run eval:v4-v5` | **2,260 / 2,260 (100%)** | Global workspace, event bus, goals, attention, consolidation, GraphRAG, immune/lifestyle suite |
 
-See full documentation under [`docs/`](docs/IMPLEMENTATION_PROGRESS.md):
-- [`docs/ARCHITECTURE_V2.md`](docs/ARCHITECTURE_V2.md)
-- [`docs/BASELINE_REPORT.md`](docs/BASELINE_REPORT.md)
-- [`docs/SECURITY_THREAT_MODEL.md`](docs/SECURITY_THREAT_MODEL.md)
-- [`docs/FEATURE_MATRIX.md`](docs/FEATURE_MATRIX.md)
-- [`docs/IMPLEMENTATION_PROGRESS.md`](docs/IMPLEMENTATION_PROGRESS.md)
-- [`docs/EVALUATION_REPORT.md`](docs/EVALUATION_REPORT.md)
-- [`docs/RESEARCH_EXPERIMENTS.md`](docs/RESEARCH_EXPERIMENTS.md)
-- [`ARCHITECTURE.md`](ARCHITECTURE.md)
+> Note on M6 cost/mode: `eval/results.json` measures `deterministic+mcp-direct` execution (`$0.00` LLM cost). When `GEMINI_API_KEY` (or OpenAI/OpenRouter) is configured, live chat tracks actual provider usage/cost per turn via `usageMetadata`.
 
-## Seeded Demo Accounts (Public Non-Secret Sandbox Identifiers)
+## Seeded Sandbox Accounts (Public Non-Secret Demo Identifiers)
 
 | Role | Token | Scope |
 | --- | --- | --- |
@@ -58,8 +87,9 @@ See full documentation under [`docs/`](docs/IMPLEMENTATION_PROGRESS.md):
 | `MERCHANT` (`rest_001`) | `tg_demo_merchant_rest001_2026` | Manage `rest_001` menu & quarantine |
 | `ADMIN` | `tg_demo_admin_ops_2026` | GenieGuard Security & AI Observability |
 
-## Optional Integrations (Disabled by Default)
-- **Upstash Redis:** `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` (falls back to bounded memory + Postgres version invalidation)
-- **Razorpay Test Mode:** `PAYMENT_PROVIDER=razorpay_test`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` (defaults to `mock`)
-- **Gemini Neural Embeddings:** `RAG_EMBEDDING_PROVIDER=gemini` (defaults to local `twiggy-hash-ngram-v1`)
-- **Langfuse:** `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` (defaults to `request_traces` DB ledger)
+## Documentation
+
+- [`ARCHITECTURE.md`](ARCHITECTURE.md) — Core system design, public vs. authenticated routes, and security boundaries
+- [`docs/V4_ARCHITECTURE.md`](docs/V4_ARCHITECTURE.md) & [`docs/V5_ARCHITECTURE.md`](docs/V5_ARCHITECTURE.md) — Cognitive OS architecture
+- [`docs/SECURITY_THREAT_MODEL.md`](docs/SECURITY_THREAT_MODEL.md) — Threat model & mitigations
+- [`eval/REPORT.md`](eval/REPORT.md) — Detailed M6 evaluation breakdown

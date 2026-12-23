@@ -2,13 +2,12 @@ import crypto from "node:crypto";
 import { ensureDatabaseReady, withTransaction } from "../db";
 import { generateBearerToken, hashBearerToken } from "../policy/engine";
 import {
-  ALL_ALLERGEN_TAGS,
   ALL_DIET_PREFERENCES,
-  type AllergenTag,
   type DietPreference,
   type UserProfile,
   type UserRole,
 } from "../types";
+import { normalizeAllergenList } from "../policy/engine";
 
 export const SESSION_COOKIE_NAME = "tg_session";
 
@@ -38,7 +37,7 @@ export function mapUserRow(row: UserRow): UserProfile {
     strict_allergy_mode: Boolean(row.strict_allergy_mode),
     monthly_budget_inr: Number(row.monthly_budget_inr ?? 6000),
     diet_preference: row.diet_preference,
-    allergens: JSON.parse(row.allergens_json || "[]") as AllergenTag[],
+    allergens: JSON.parse(row.allergens_json || "[]") as string[],
     default_city: row.default_city,
     is_eval_user: Boolean(row.is_eval_user),
     created_at: row.created_at,
@@ -53,7 +52,7 @@ export interface ProvisionUserInput {
   merchant_restaurant_id?: string | null;
   diet_preference?: DietPreference;
   diet?: DietPreference;
-  allergens?: AllergenTag[];
+  allergens?: string[];
   strict_allergy_mode?: boolean;
   monthly_budget_inr?: number;
   default_city?: string;
@@ -82,18 +81,8 @@ function normalizeDiet(raw?: string): DietPreference {
   return "ANY";
 }
 
-function normalizeAllergens(raw?: string[]): AllergenTag[] {
-  if (!Array.isArray(raw)) return [];
-  const valid = new Set<AllergenTag>();
-  for (const item of raw) {
-    const upper = String(item).toUpperCase().replace(/[\s-]+/g, "_");
-    if (upper === "PEANUT") valid.add("PEANUTS");
-    else if (upper === "NUT" || upper === "NUTS" || upper === "TREE_NUT") valid.add("TREE_NUTS");
-    else if (ALL_ALLERGEN_TAGS.includes(upper as AllergenTag)) {
-      valid.add(upper as AllergenTag);
-    }
-  }
-  return Array.from(valid);
+function normalizeAllergens(raw?: string[]): string[] {
+  return normalizeAllergenList(raw);
 }
 
 export function buildScopesForRole(role: UserRole): string[] {

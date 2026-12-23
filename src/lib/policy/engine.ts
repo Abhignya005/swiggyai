@@ -91,6 +91,89 @@ const ALLERGEN_KEYWORDS: Record<AllergenTag, string[]> = {
   SESAME: ["sesame", "til", "tahini", "hummus"],
 };
 
+const ALLERGEN_ALIASES: Record<string, AllergenTag> = {
+  peanut: "PEANUTS",
+  peanuts: "PEANUTS",
+  groundnut: "PEANUTS",
+  groundnuts: "PEANUTS",
+  moongfali: "PEANUTS",
+  singdana: "PEANUTS",
+  nut: "TREE_NUTS",
+  nuts: "TREE_NUTS",
+  "tree nut": "TREE_NUTS",
+  "tree nuts": "TREE_NUTS",
+  tree_nut: "TREE_NUTS",
+  tree_nuts: "TREE_NUTS",
+  cashew: "TREE_NUTS",
+  cashews: "TREE_NUTS",
+  kaju: "TREE_NUTS",
+  almond: "TREE_NUTS",
+  almonds: "TREE_NUTS",
+  badam: "TREE_NUTS",
+  pistachio: "TREE_NUTS",
+  pista: "TREE_NUTS",
+  walnut: "TREE_NUTS",
+  hazelnut: "TREE_NUTS",
+  dairy: "DAIRY",
+  milk: "DAIRY",
+  lactose: "DAIRY",
+  cheese: "DAIRY",
+  paneer: "DAIRY",
+  butter: "DAIRY",
+  ghee: "DAIRY",
+  gluten: "GLUTEN",
+  wheat: "GLUTEN",
+  maida: "GLUTEN",
+  shellfish: "SHELLFISH",
+  prawn: "SHELLFISH",
+  prawns: "SHELLFISH",
+  shrimp: "SHELLFISH",
+  crab: "SHELLFISH",
+  lobster: "SHELLFISH",
+  soy: "SOY",
+  soya: "SOY",
+  tofu: "SOY",
+  egg: "EGG",
+  eggs: "EGG",
+  anda: "EGG",
+  sesame: "SESAME",
+  til: "SESAME",
+  tahini: "SESAME",
+};
+
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+export function normalizeAllergenInput(raw: string): string | null {
+  const cleaned = raw
+    .trim()
+    .replace(/[^\p{L}\p{N}\s_-]+/gu, "")
+    .replace(/\s+/g, " ")
+    .slice(0, 40)
+    .trim();
+  if (!cleaned) return null;
+
+  const lower = cleaned.toLowerCase();
+  if (ALLERGEN_ALIASES[lower]) return ALLERGEN_ALIASES[lower];
+
+  const normalized = lower.replace(/[\s-]+/g, "_").toUpperCase();
+  if (normalized in ALLERGEN_KEYWORDS) return normalized;
+  return normalized;
+}
+
+export function normalizeAllergenList(raw?: string[]): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (typeof item !== "string") continue;
+    const norm = normalizeAllergenInput(item);
+    if (norm) seen.add(norm);
+    if (seen.size >= 20) break;
+  }
+  return Array.from(seen);
+}
+
 const NON_JAIN_KEYWORDS = [
   "onion",
   "pyaaz",
@@ -231,10 +314,12 @@ export function evaluateDishGuardrails(
 
   const userAllergens = Array.from(new Set(user.allergens || []));
   for (const allergen of userAllergens) {
-    const tagMatch = dish.allergens.includes(allergen);
+    const tagMatch = (dish.allergens as string[]).includes(allergen);
+    const canonicalKeywords = ALLERGEN_KEYWORDS[allergen as AllergenTag];
+    const keywords = canonicalKeywords ?? [allergen.toLowerCase().replace(/_/g, " ")];
     const keywordMatch = !tagMatch
-      ? ALLERGEN_KEYWORDS[allergen]?.find((kw) =>
-          new RegExp(`\\b${kw}s?\\b`, "i").test(positiveTextCorpus)
+      ? keywords.find((kw) =>
+          new RegExp(`\\b${escapeRegExp(kw)}s?\\b`, "i").test(positiveTextCorpus)
         )
       : undefined;
 

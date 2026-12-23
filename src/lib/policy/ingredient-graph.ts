@@ -8,7 +8,7 @@ export type GraphSafetyState =
   | "POSSIBLE_OR_UNKNOWN";
 
 export interface IngredientCheckResult {
-  allergen: AllergenTag;
+  allergen: string;
   state: GraphSafetyState;
   matched_ingredients: string[];
   cross_contamination_warning: boolean;
@@ -216,7 +216,7 @@ export async function seedIngredientKnowledgeGraph(): Promise<{
  */
 export async function evaluateDishIngredientGraph(
   dishId: string,
-  userAllergens: AllergenTag[],
+  userAllergens: string[],
   strictAllergyMode = false
 ): Promise<{
   ingredients: Array<{ name: string; category: string; verification_status: string; relation: string }>;
@@ -268,15 +268,16 @@ export async function evaluateDishIngredientGraph(
         cross_contamination_warning: isCross,
         reason: `Ingredient graph confirms ${allergen} via ${Array.from(new Set(matchedNames)).join(", ")}.`,
       });
-    } else if (ingRows.length === 0 || strictAllergyMode) {
+    } else if (ingRows.length === 0 || strictAllergyMode || !ALLERGEN_DESCRIPTIONS[allergen as AllergenTag]) {
       hasUnknown = true;
       checks.push({
         allergen,
         state: "POSSIBLE_OR_UNKNOWN",
         matched_ingredients: [],
         cross_contamination_warning: true,
-        reason:
-          ingRows.length === 0
+        reason: !ALLERGEN_DESCRIPTIONS[allergen as AllergenTag]
+          ? `Custom allergen '${allergen}' is checked against dish names & descriptions, but is not yet tracked in the structured ingredient graph.`
+          : ingRows.length === 0
             ? `No verified ingredient graph entries exist for this dish; cannot guarantee absence of ${allergen}.`
             : `Strict allergy mode: vendor cross-contamination for ${allergen} is not certified absent.`,
       });

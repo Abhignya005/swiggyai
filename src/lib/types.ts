@@ -76,7 +76,7 @@ export interface UserProfile {
   strict_allergy_mode: boolean;
   monthly_budget_inr: number;
   diet_preference: DietPreference;
-  allergens: AllergenTag[];
+  allergens: string[];
   default_city: string;
   is_eval_user: boolean;
   created_at: string;

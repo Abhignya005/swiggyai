@@ -23,10 +23,8 @@ import {
   X,
 } from "lucide-react";
 import {
-  ALL_ALLERGEN_TAGS,
   ALL_DIET_PREFERENCES,
   ALL_WEATHER_CONDITIONS,
-  type AllergenTag,
   type CartView,
   type DietPreference,
   type OrderRecord,
@@ -97,6 +95,8 @@ export function GenieWorkspace() {
 
   const [cartOpen, setCartOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [allergenInput, setAllergenInput] = useState("");
+  const [cityInput, setCityInput] = useState("");
   const [visionOpen, setVisionOpen] = useState(false);
   const [listening, setListening] = useState(false);
   const [voiceLang, setVoiceLang] = useState<"en-IN" | "hi-IN" | "te-IN">("en-IN");
@@ -165,7 +165,7 @@ export function GenieWorkspace() {
 
   async function mintFreshEvalToken(overrides?: {
     diet?: DietPreference;
-    allergens?: AllergenTag[];
+    allergens?: string[];
     city?: string;
     name?: string;
   }) {
@@ -193,9 +193,13 @@ export function GenieWorkspace() {
     if (cRes.ok) setCart(await cRes.json());
   }
 
+  useEffect(() => {
+    if (user?.default_city) setCityInput(user.default_city);
+  }, [user?.default_city]);
+
   async function updatePolicy(patch: {
     diet_preference?: DietPreference;
-    allergens?: AllergenTag[];
+    allergens?: string[];
     default_city?: string;
   }) {
     if (!token) return;
@@ -893,47 +897,117 @@ export function GenieWorkspace() {
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-stone-700 dark:text-stone-200 block mb-1.5">
+                <label
+                  htmlFor="custom-allergen-input"
+                  className="text-xs font-semibold text-stone-700 dark:text-stone-200 block mb-1.5"
+                >
                   Allergies to Avoid
                 </label>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {ALL_ALLERGEN_TAGS.map((alg) => {
-                    const active = user.allergens.includes(alg);
-                    return (
-                      <button
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const entries = allergenInput
+                      .split(",")
+                      .map((s) => s.trim())
+                      .filter(Boolean);
+                    if (!entries.length) return;
+                    const next = Array.from(new Set([...user.allergens, ...entries]));
+                    setAllergenInput("");
+                    void updatePolicy({ allergens: next });
+                  }}
+                  className="flex gap-2"
+                >
+                  <input
+                    id="custom-allergen-input"
+                    type="text"
+                    value={allergenInput}
+                    onChange={(e) => setAllergenInput(e.target.value)}
+                    placeholder="Type allergic item(s), e.g. Peanuts, Mushroom"
+                    className="flex-1 min-w-0 rounded-xl border border-stone-200 dark:border-white/15 bg-white/80 dark:bg-white/5 px-3 py-2 text-xs text-stone-900 dark:text-white placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-[#FF6B35]/50"
+                  />
+                  <button
+                    type="submit"
+                    className="rounded-xl btn-gradient px-3.5 py-2 text-xs font-semibold text-white shrink-0"
+                  >
+                    Add
+                  </button>
+                </form>
+                {user.allergens.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5 mt-2">
+                    {user.allergens.map((alg) => (
+                      <span
                         key={alg}
-                        onClick={() => {
-                          const next = active
-                            ? user.allergens.filter((a) => a !== alg)
-                            : [...user.allergens, alg];
-                          void updatePolicy({ allergens: next });
-                        }}
-                        className={`rounded-xl px-2.5 py-1.5 text-[11px] font-semibold border text-left transition ${
-                          active
-                            ? "bg-red-600 text-white border-red-600"
-                            : "bg-white/80 dark:bg-white/5 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-white/15 hover:border-stone-300"
-                        }`}
+                        className="inline-flex items-center gap-1 rounded-full bg-red-600/90 text-white px-2.5 py-1 text-[11px] font-semibold"
                       >
-                        {active ? "Avoid: " : ""}{formatLabel(alg)}
-                      </button>
-                    );
-                  })}
-                </div>
+                        Avoid: {formatLabel(alg)}
+                        <button
+                          type="button"
+                          aria-label={`Remove ${formatLabel(alg)}`}
+                          onClick={() => {
+                            const next = user.allergens.filter((a) => a !== alg);
+                            void updatePolicy({ allergens: next });
+                          }}
+                          className="hover:text-red-200"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-1.5">
+                    No allergies added yet. Press Enter or Add to block an item.
+                  </p>
+                )}
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-stone-700 dark:text-stone-200 block mb-1.5">
+                <label
+                  htmlFor="custom-city-input"
+                  className="text-xs font-semibold text-stone-700 dark:text-stone-200 block mb-1.5"
+                >
                   Delivery City
                 </label>
-                <select
-                  value={user.default_city}
-                  onChange={(e) => updatePolicy({ default_city: e.target.value })}
-                  className="w-full rounded-xl border border-stone-200 dark:border-white/15 bg-white/80 dark:bg-white/5 px-3 py-2 text-xs text-stone-900 dark:text-white"
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const trimmed = cityInput.trim();
+                    if (trimmed && trimmed !== user.default_city) {
+                      void updatePolicy({ default_city: trimmed });
+                    }
+                  }}
+                  className="flex gap-2"
                 >
-                  {["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Pune", "Chennai"].map((c) => (
-                    <option key={c} value={c} className="bg-white dark:bg-[#211916]">{c}</option>
-                  ))}
-                </select>
+                  <input
+                    id="custom-city-input"
+                    type="text"
+                    list="delivery-city-suggestions"
+                    value={cityInput}
+                    onChange={(e) => setCityInput(e.target.value)}
+                    onBlur={() => {
+                      const trimmed = cityInput.trim();
+                      if (trimmed && trimmed !== user.default_city) {
+                        void updatePolicy({ default_city: trimmed });
+                      }
+                    }}
+                    placeholder="Enter any city"
+                    className="flex-1 min-w-0 rounded-xl border border-stone-200 dark:border-white/15 bg-white/80 dark:bg-white/5 px-3 py-2 text-xs text-stone-900 dark:text-white placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-[#FF6B35]/50"
+                  />
+                  <datalist id="delivery-city-suggestions">
+                    {["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Pune", "Chennai"].map((c) => (
+                      <option key={c} value={c} />
+                    ))}
+                  </datalist>
+                  <button
+                    type="submit"
+                    className="rounded-xl border border-stone-300 dark:border-white/20 px-3 py-2 text-xs font-semibold text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-white/10 shrink-0"
+                  >
+                    Save
+                  </button>
+                </form>
+                <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-1.5">
+                  You can enter any city. Current partner restaurants are listed in Bengaluru, Mumbai, Delhi, Hyderabad, Pune &amp; Chennai.
+                </p>
               </div>
 
               <div className="pt-2 border-t border-stone-200 dark:border-white/10 flex items-center justify-end gap-2">

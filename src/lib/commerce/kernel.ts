@@ -325,7 +325,7 @@ export async function updateUserProfile(
   patch: {
     name?: string;
     diet_preference?: DietPreference;
-    allergens?: AllergenTag[];
+    allergens?: string[];
     default_city?: string;
     strict_allergy_mode?: boolean;
     monthly_budget_inr?: number;
@@ -355,7 +355,7 @@ export async function updateUserProfile(
   const now = new Date().toISOString();
   const name = patch.name ?? existing.name;
   const diet = patch.diet_preference ?? existing.diet_preference;
-  const allergens = patch.allergens ?? (JSON.parse(existing.allergens_json || "[]") as AllergenTag[]);
+  const allergens = patch.allergens ?? (JSON.parse(existing.allergens_json || "[]") as string[]);
   const city = patch.default_city ?? existing.default_city;
   const strictAllergy = patch.strict_allergy_mode ?? Boolean(existing.strict_allergy_mode);
   const monthlyBudget = Math.max(
@@ -549,7 +549,7 @@ export async function getMenu(
   surface: "mcp" | "rest" | "chat" = "rest"
 ): Promise<{
   restaurant: SanitizedRestaurantView;
-  user_policy: { diet_preference: DietPreference; allergens: AllergenTag[] };
+  user_policy: { diet_preference: DietPreference; allergens: string[] };
   summary: { total_dishes: number; allowed_count: number; blocked_count: number; sanitized_injections: number };
   dishes: SanitizedDishView[];
   audit_raw_map?: Record<string, { raw_description: string; injection_patterns: string[] }>;

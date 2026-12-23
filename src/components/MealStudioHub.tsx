@@ -18,6 +18,7 @@ import type { SimulationScenario } from "@/lib/cognitive/core/types";
 import type { MealPlanRecord } from "@/lib/cognitive/lifestyle/planner";
 import type { PantryItem, RecipeRecommendation } from "@/lib/cognitive/pantry";
 import { IntelligenceHub } from "./IntelligenceHub";
+import { LifestyleStudioExtensions } from "./LifestyleStudioExtensions";
 
 export function MealStudioHub({
   token,
@@ -419,6 +420,8 @@ export function MealStudioHub({
           </div>
         </div>
       )}
+
+      <LifestyleStudioExtensions token={token} onToast={onToast} />
     </div>
   );
 }

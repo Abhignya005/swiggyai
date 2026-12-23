@@ -15,7 +15,8 @@
     "test:kernel": "tsx scripts/test-kernel.ts",
     "eval:run": "tsx scripts/run-eval.ts",
     "eval:v2": "tsx scripts/eval-v2-suite.ts",
-    "eval:v3": "tsx scripts/eval-v3-cognitive.ts"
+    "eval:v3": "tsx scripts/eval-v3-cognitive.ts",
+    "eval:v4-v5": "tsx scripts/eval-v4-v5-os.ts"
   },
   "dependencies": {
     "lucide-react": "^0.475.0",

@@ -6,8 +6,8 @@ Measured directly by `npm run eval:v2` on the `twiggy_genie_v1` catalog (120 res
 
 | Mode | Precision@5 | Recall@5 | MRR | nDCG@5 | Allergen Violations | Avg Latency |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Baseline A: `keyword` | 1 | 1 | 1 | 1 | 0 | 17ms |
-| Baseline B: `vector` | 1 | 1 | 1 | 1 | 0 | 17ms |
+| Baseline A: `keyword` | 1 | 1 | 1 | 1 | 0 | 18ms |
+| Baseline B: `vector` | 1 | 1 | 1 | 1 | 0 | 15ms |
 | **Proposed: `hybrid` (RRF)** | **1** | **1** | **1** | **1** | **0** | **15ms** |
 
 ## Limitations & Assumptions

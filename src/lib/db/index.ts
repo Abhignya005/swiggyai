@@ -229,6 +229,13 @@ export async function ensureSchema(db?: DbClient): Promise<void> {
     await client.exec(v3Sql);
   }
 
+  // Run Twiggy Genie 4.0–5.0 additive Cognitive Food OS migration (003_v4_v5_cognitive_os.sql)
+  const v4MigrationPath = path.resolve(process.cwd(), "db", "migrations", "003_v4_v5_cognitive_os.sql");
+  if (fs.existsSync(v4MigrationPath)) {
+    const v4Sql = fs.readFileSync(v4MigrationPath, "utf8");
+    await client.exec(v4Sql);
+  }
+
   // Enable pgvector extension opportunistically on Postgres when available
   if (client.dialect === "postgres") {
     try {

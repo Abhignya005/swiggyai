@@ -1,0 +1,153 @@
+{
+  "generated_at": "2026-12-23T05:00:45.391Z",
+  "total_cases": 2260,
+  "passed_cases": 2260,
+  "pass_rate_pct": 100,
+  "duration_ms": 12331,
+  "categories": {
+    "global_workspace": {
+      "total": 120,
+      "passed": 120,
+      "failed": 0,
+      "samples": []
+    },
+    "goal_understanding": {
+      "total": 100,
+      "passed": 100,
+      "failed": 0,
+      "samples": []
+    },
+    "selective_attention": {
+      "total": 80,
+      "passed": 80,
+      "failed": 0,
+      "samples": []
+    },
+    "memory_consolidation": {
+      "total": 120,
+      "passed": 120,
+      "failed": 0,
+      "samples": []
+    },
+    "active_learning": {
+      "total": 60,
+      "passed": 60,
+      "failed": 0,
+      "samples": []
+    },
+    "causal_hypotheses": {
+      "total": 80,
+      "passed": 80,
+      "failed": 0,
+      "samples": []
+    },
+    "metacognition": {
+      "total": 100,
+      "passed": 100,
+      "failed": 0,
+      "samples": []
+    },
+    "disruption_assistance": {
+      "total": 60,
+      "passed": 60,
+      "failed": 0,
+      "samples": []
+    },
+    "event_intelligence": {
+      "total": 100,
+      "passed": 100,
+      "failed": 0,
+      "samples": []
+    },
+    "student_intelligence": {
+      "total": 60,
+      "passed": 60,
+      "failed": 0,
+      "samples": []
+    },
+    "household_intelligence": {
+      "total": 100,
+      "passed": 100,
+      "failed": 0,
+      "samples": []
+    },
+    "culinary_exploration": {
+      "total": 50,
+      "passed": 50,
+      "failed": 0,
+      "samples": []
+    },
+    "cooking_copilot": {
+      "total": 80,
+      "passed": 80,
+      "failed": 0,
+      "samples": []
+    },
+    "food_label_scanning": {
+      "total": 80,
+      "passed": 80,
+      "failed": 0,
+      "samples": []
+    },
+    "food_redistribution": {
+      "total": 70,
+      "passed": 70,
+      "failed": 0,
+      "samples": []
+    },
+    "temporal_graph_rag": {
+      "total": 160,
+      "passed": 160,
+      "failed": 0,
+      "samples": []
+    },
+    "collaborative_agents": {
+      "total": 120,
+      "passed": 120,
+      "failed": 0,
+      "samples": []
+    },
+    "hierarchical_planning": {
+      "total": 120,
+      "passed": 120,
+      "failed": 0,
+      "samples": []
+    },
+    "digital_twin": {
+      "total": 80,
+      "passed": 80,
+      "failed": 0,
+      "samples": []
+    },
+    "policy_evolution": {
+      "total": 80,
+      "passed": 80,
+      "failed": 0,
+      "samples": []
+    },
+    "federated_research": {
+      "total": 60,
+      "passed": 60,
+      "failed": 0,
+      "samples": []
+    },
+    "offline_sync": {
+      "total": 80,
+      "passed": 80,
+      "failed": 0,
+      "samples": []
+    },
+    "cognitive_cybersecurity": {
+      "total": 200,
+      "passed": 200,
+      "failed": 0,
+      "samples": []
+    },
+    "cross_feature_integration": {
+      "total": 100,
+      "passed": 100,
+      "failed": 0,
+      "samples": []
+    }
+  }
+}

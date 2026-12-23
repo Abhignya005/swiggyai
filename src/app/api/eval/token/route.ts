@@ -24,6 +24,11 @@ const evalTokenSchema = z.object({
   allergens: z.array(z.string()).optional(),
   city: z.string().optional(),
   default_city: z.string().optional(),
+  address: z.string().max(300).optional(),
+  delivery_address: z.string().max(300).optional(),
+  budget: z.coerce.number().int().min(1).max(1_000_000).optional(),
+  monthly_budget_inr: z.coerce.number().int().min(1).max(1_000_000).optional(),
+  default_budget_inr: z.coerce.number().int().min(1).max(1_000_000).optional(),
   label: z.string().max(64).optional(),
   ttl_seconds: z.number().int().min(60).max(86400).optional(),
 });
@@ -85,6 +90,11 @@ export async function POST(request: Request) {
     allergens: parsed.data.allergens as never,
     city: parsed.data.city,
     default_city: parsed.data.default_city,
+    delivery_address: parsed.data.delivery_address ?? parsed.data.address,
+    monthly_budget_inr:
+      parsed.data.budget ??
+      parsed.data.default_budget_inr ??
+      parsed.data.monthly_budget_inr,
     label: parsed.data.label || "eval-token",
     ttl_seconds: ttlSeconds,
     is_eval_user: true,

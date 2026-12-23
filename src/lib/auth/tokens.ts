@@ -22,6 +22,8 @@ interface UserRow {
   diet_preference: DietPreference;
   allergens_json: string;
   default_city: string;
+  delivery_address?: string | null;
+  password_hash?: string | null;
   is_eval_user: number;
   created_at: string;
   updated_at: string;
@@ -39,6 +41,7 @@ export function mapUserRow(row: UserRow): UserProfile {
     diet_preference: row.diet_preference,
     allergens: JSON.parse(row.allergens_json || "[]") as string[],
     default_city: row.default_city,
+    delivery_address: row.delivery_address ?? null,
     is_eval_user: Boolean(row.is_eval_user),
     created_at: row.created_at,
     updated_at: row.updated_at,
@@ -48,6 +51,7 @@ export function mapUserRow(row: UserRow): UserProfile {
 export interface ProvisionUserInput {
   name?: string;
   email?: string;
+  password_hash?: string | null;
   role?: UserRole;
   merchant_restaurant_id?: string | null;
   diet_preference?: DietPreference;
@@ -57,6 +61,8 @@ export interface ProvisionUserInput {
   monthly_budget_inr?: number;
   default_city?: string;
   city?: string;
+  delivery_address?: string | null;
+  address?: string | null;
   label?: string;
   is_eval_user?: boolean;
   ttl_seconds?: number;
@@ -124,7 +130,13 @@ export async function provisionUserWithToken(
   const name = (input.name || `Eval User ${suffix}`).trim();
   const email = input.email || `${userId}@twiggy.local`;
   const strictAllergy = Boolean(input.strict_allergy_mode);
-  const monthlyBudget = Math.max(500, Math.round(input.monthly_budget_inr ?? 6000));
+  const rawBudget = Number(input.monthly_budget_inr);
+  const monthlyBudget = Number.isFinite(rawBudget) && rawBudget >= 1
+    ? Math.min(1_000_000, Math.round(rawBudget))
+    : 6000;
+  const deliveryAddress = (input.delivery_address ?? input.address ?? null)
+    ? String(input.delivery_address ?? input.address).trim().slice(0, 300)
+    : null;
 
   const { rawToken, tokenHash, tokenPrefix } = generateBearerToken();
   const scopes = buildScopesForRole(role);
@@ -135,8 +147,8 @@ export async function provisionUserWithToken(
   await db.run(
     `INSERT INTO users (
       id, email, name, role, merchant_restaurant_id, strict_allergy_mode, monthly_budget_inr,
-      diet_preference, allergens_json, default_city, is_eval_user, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      diet_preference, allergens_json, default_city, delivery_address, password_hash, is_eval_user, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       userId,
       email,
@@ -148,6 +160,8 @@ export async function provisionUserWithToken(
       diet,
       JSON.stringify(allergens),
       city,
+      deliveryAddress,
+      input.password_hash ?? null,
       isEval ? 1 : 0,
       nowIso,
       nowIso,
@@ -187,10 +201,53 @@ export async function provisionUserWithToken(
     diet_preference: diet,
     allergens,
     default_city: city,
+    delivery_address: deliveryAddress,
     is_eval_user: isEval,
     created_at: nowIso,
     updated_at: nowIso,
   };
+
+  return {
+    user,
+    bearer_token: rawToken,
+    token_prefix: tokenPrefix,
+    token_type: "Bearer",
+    scopes,
+    expires_at: expiresAt,
+  };
+}
+
+export async function issueTokenForExistingUser(
+  userId: string,
+  label = "login-session",
+  ttlSeconds = 86400 * 7
+): Promise<ProvisionUserResult | null> {
+  const db = await ensureDatabaseReady();
+  const row = await db.get<UserRow>(`SELECT * FROM users WHERE id = ?`, [userId]);
+  if (!row) return null;
+
+  const user = mapUserRow(row);
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const expiresAt = ttlSeconds ? new Date(now.getTime() + ttlSeconds * 1000).toISOString() : null;
+  const { rawToken, tokenHash, tokenPrefix } = generateBearerToken();
+  const scopes = buildScopesForRole(user.role);
+
+  await db.run(
+    `INSERT INTO bearer_tokens (
+      id, user_id, token_hash, token_prefix, label, scopes_json, expires_at, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      `tok_${crypto.randomUUID().slice(0, 12)}`,
+      user.id,
+      tokenHash,
+      tokenPrefix,
+      label,
+      JSON.stringify(scopes),
+      expiresAt,
+      nowIso,
+    ]
+  );
 
   return {
     user,

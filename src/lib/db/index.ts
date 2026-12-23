@@ -206,6 +206,8 @@ export async function ensureSchema(db?: DbClient): Promise<void> {
   await addColumnIfMissing("users", "merchant_restaurant_id", "TEXT", "TEXT");
   await addColumnIfMissing("users", "strict_allergy_mode", "INTEGER NOT NULL DEFAULT 0", "INTEGER NOT NULL DEFAULT 0");
   await addColumnIfMissing("users", "monthly_budget_inr", "INTEGER NOT NULL DEFAULT 6000", "INTEGER NOT NULL DEFAULT 6000");
+  await addColumnIfMissing("users", "delivery_address", "TEXT", "TEXT");
+  await addColumnIfMissing("users", "password_hash", "TEXT", "TEXT");
 
   try {
     await client.exec(

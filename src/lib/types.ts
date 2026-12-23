@@ -78,6 +78,7 @@ export interface UserProfile {
   diet_preference: DietPreference;
   allergens: string[];
   default_city: string;
+  delivery_address?: string | null;
   is_eval_user: boolean;
   created_at: string;
   updated_at: string;

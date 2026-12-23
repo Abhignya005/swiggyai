@@ -13,6 +13,10 @@ const patchSchema = z.object({
   diet_preference: z.enum(ALL_DIET_PREFERENCES as [string, ...string[]]).optional(),
   allergens: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
   default_city: z.string().trim().min(1).max(60).optional(),
+  delivery_address: z.string().trim().max(300).nullable().optional(),
+  address: z.string().trim().max(300).nullable().optional(),
+  monthly_budget_inr: z.coerce.number().int().min(1).max(1_000_000).optional(),
+  budget: z.coerce.number().int().min(1).max(1_000_000).optional(),
 });
 
 export async function GET(request: Request) {
@@ -39,7 +43,19 @@ export async function PATCH(request: Request) {
 
   try {
     const normalizedPatch = {
-      ...parsed.data,
+      ...(parsed.data.name !== undefined ? { name: parsed.data.name } : {}),
+      ...(parsed.data.diet_preference !== undefined
+        ? { diet_preference: parsed.data.diet_preference }
+        : {}),
+      ...(parsed.data.default_city !== undefined
+        ? { default_city: parsed.data.default_city }
+        : {}),
+      ...(parsed.data.delivery_address !== undefined || parsed.data.address !== undefined
+        ? { delivery_address: parsed.data.delivery_address ?? parsed.data.address ?? null }
+        : {}),
+      ...(parsed.data.monthly_budget_inr !== undefined || parsed.data.budget !== undefined
+        ? { monthly_budget_inr: parsed.data.monthly_budget_inr ?? parsed.data.budget }
+        : {}),
       ...(parsed.data.allergens !== undefined
         ? { allergens: normalizeAllergenList(parsed.data.allergens) }
         : {}),

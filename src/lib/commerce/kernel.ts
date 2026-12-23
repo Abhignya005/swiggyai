@@ -327,6 +327,7 @@ export async function updateUserProfile(
     diet_preference?: DietPreference;
     allergens?: string[];
     default_city?: string;
+    delivery_address?: string | null;
     strict_allergy_mode?: boolean;
     monthly_budget_inr?: number;
   }
@@ -343,6 +344,7 @@ export async function updateUserProfile(
     diet_preference: DietPreference;
     allergens_json: string;
     default_city: string;
+    delivery_address?: string | null;
     is_eval_user: number;
     created_at: string;
     updated_at: string;
@@ -357,17 +359,21 @@ export async function updateUserProfile(
   const diet = patch.diet_preference ?? existing.diet_preference;
   const allergens = patch.allergens ?? (JSON.parse(existing.allergens_json || "[]") as string[]);
   const city = patch.default_city ?? existing.default_city;
+  const deliveryAddress =
+    patch.delivery_address !== undefined
+      ? patch.delivery_address
+      : existing.delivery_address ?? null;
   const strictAllergy = patch.strict_allergy_mode ?? Boolean(existing.strict_allergy_mode);
-  const monthlyBudget = Math.max(
-    500,
-    Math.round(patch.monthly_budget_inr ?? Number(existing.monthly_budget_inr ?? 6000))
+  const monthlyBudget = Math.min(
+    1_000_000,
+    Math.max(1, Math.round(patch.monthly_budget_inr ?? Number(existing.monthly_budget_inr ?? 6000)))
   );
 
   await withTransaction(async (tx) => {
     await tx.run(
-      `UPDATE users SET name = ?, diet_preference = ?, allergens_json = ?, default_city = ?, strict_allergy_mode = ?, monthly_budget_inr = ?, updated_at = ?
+      `UPDATE users SET name = ?, diet_preference = ?, allergens_json = ?, default_city = ?, delivery_address = ?, strict_allergy_mode = ?, monthly_budget_inr = ?, updated_at = ?
        WHERE id = ?`,
-      [name, diet, JSON.stringify(Array.from(new Set(allergens))), city, strictAllergy ? 1 : 0, monthlyBudget, now, userId]
+      [name, diet, JSON.stringify(Array.from(new Set(allergens))), city, deliveryAddress, strictAllergy ? 1 : 0, monthlyBudget, now, userId]
     );
     // Changing diet or allergen policy invalidates any active checkout leases!
     await tx.run(
@@ -389,6 +395,7 @@ export async function updateUserProfile(
     diet_preference: diet,
     allergens: Array.from(new Set(allergens)),
     default_city: city,
+    delivery_address: deliveryAddress,
     is_eval_user: Boolean(existing.is_eval_user),
     created_at: existing.created_at,
     updated_at: now,

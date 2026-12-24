@@ -541,13 +541,13 @@ export function GenieWorkspace() {
   return (
     <div className="min-h-screen flex flex-col pb-24 lg:pb-6">
       {/* Floating Frosted Glass Navbar */}
-      <header className="sticky top-2 z-30 mx-2 sm:mx-4 lg:mx-auto lg:w-full lg:max-w-7xl rounded-2xl glass-nav transition-colors">
+      <header className="sticky top-2.5 z-30 mx-2 sm:mx-4 lg:mx-auto lg:w-full lg:max-w-7xl rounded-[24px] glass-nav transition-colors">
         <div className="px-4 sm:px-5 h-16 flex items-center justify-between gap-3">
           {/* Brand */}
           <button
             type="button"
             onClick={() => setTab("home")}
-            className="text-left focus:outline-none rounded-xl"
+            className="text-left focus:outline-none rounded-xl hover:opacity-90 transition"
           >
             <BrandLogo showTagline />
           </button>
@@ -555,7 +555,7 @@ export function GenieWorkspace() {
           {/* Right Controls */}
           <div className="flex items-center gap-2">
             {/* Weather hook selector */}
-            <div className="hidden md:flex items-center gap-1.5 rounded-xl bg-white/70 dark:bg-white/5 border border-stone-200/80 dark:border-white/10 px-2.5 py-1.5 text-xs">
+            <div className="hidden md:flex items-center gap-1.5 rounded-xl glass-pill px-2.5 py-1.5 text-xs">
               {weather === "CLEAR" ? (
                 <Sun className="w-3.5 h-3.5 text-amber-500" />
               ) : (
@@ -579,14 +579,14 @@ export function GenieWorkspace() {
             {user && (
               <button
                 onClick={() => setProfileOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-white/75 dark:bg-white/5 border border-stone-200/80 dark:border-white/10 hover:border-brand-400 px-2.5 py-1.5 text-xs transition"
+                className="inline-flex items-center gap-1.5 rounded-xl glass-pill hover:border-[#FF6B35]/50 px-2.5 py-1.5 text-xs transition"
               >
                 <Shield className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                 <span className="font-semibold text-stone-800 dark:text-stone-100">
                   {formatLabel(user.diet_preference)}
                 </span>
                 {user.allergens.length > 0 && (
-                  <span className="hidden sm:inline rounded-md bg-red-100 dark:bg-red-500/25 px-1.5 py-0.5 text-[10px] font-bold text-red-700 dark:text-red-300">
+                  <span className="hidden sm:inline rounded-md bg-red-100/90 dark:bg-red-500/25 px-1.5 py-0.5 text-[10px] font-bold text-red-700 dark:text-red-300">
                     No {user.allergens.map(formatLabel).join(", ")}
                   </span>
                 )}
@@ -599,7 +599,7 @@ export function GenieWorkspace() {
             {/* Cart Button */}
             <button
               onClick={() => setCartOpen(true)}
-              className="relative inline-flex items-center gap-1.5 rounded-xl btn-gradient px-3.5 py-1.5 text-xs font-semibold text-white transition"
+              className="relative inline-flex items-center gap-1.5 rounded-xl btn-gradient px-3.5 py-1.5 text-xs font-semibold text-white"
             >
               <ShoppingBag className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Cart</span>
@@ -612,8 +612,8 @@ export function GenieWorkspace() {
           </div>
         </div>
 
-        {/* Navigation Tabs */}
-        <div className="px-4 sm:px-5 flex items-center gap-1 border-t border-stone-200/60 dark:border-white/10 overflow-x-auto">
+        {/* Frosted Pill Navigation Tabs */}
+        <div className="px-3 sm:px-5 py-2 flex items-center gap-1.5 border-t border-white/50 dark:border-white/10 overflow-x-auto">
           {(
             [
               { key: "home", label: "Home", icon: Home },
@@ -635,10 +635,10 @@ export function GenieWorkspace() {
               <button
                 key={item.key}
                 onClick={() => setTab(item.key)}
-                className={`flex items-center gap-1.5 px-3 py-2.5 text-xs font-semibold border-b-2 transition whitespace-nowrap ${
+                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap ${
                   active
-                    ? "border-brand-500 text-brand-600 dark:text-amber-400"
-                    : "border-transparent text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100"
+                    ? "btn-gradient text-white shadow-glow"
+                    : "text-stone-600 dark:text-stone-300 hover:bg-white/60 dark:hover:bg-white/10 hover:text-stone-900 dark:hover:text-white"
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />

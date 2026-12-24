@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Mic, Search, ShieldCheck, Sparkles, Star } from "lucide-react";
+import { MapPin, Mic, Search, ShieldCheck, Sparkles, Star, Wallet } from "lucide-react";
 import { FOOD_CATEGORIES, type FoodCategoryMeta } from "@/lib/ui/food-images";
 import { GenieAvatar } from "./ui/BrandMark";
 import { GradientButton } from "./ui/Glass";
@@ -103,22 +103,50 @@ export function HomeHero({
                 key={chip}
                 type="button"
                 onClick={() => onAskGenie(chip)}
-                className="glass-panel px-3.5 py-1.5 text-xs font-medium text-stone-700 dark:text-[#FFF8F0] hover:-translate-y-0.5 hover:border-[#FF6B35]/60 transition-all duration-150"
+                className="glass-pill glass-card-hover rounded-full px-3.5 py-1.5 text-xs font-medium text-stone-700 dark:text-[#FFF8F0]"
               >
                 {chip}
               </button>
             ))}
           </div>
 
-          {/* Secondary CTA */}
+          {/* Secondary CTA + compact glass highlights */}
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <button
               type="button"
               onClick={onExplore}
-              className="glass-panel px-6 py-3 text-sm font-semibold text-stone-800 dark:text-[#FFF8F0] hover:bg-white/80 dark:hover:bg-[#382A24] transition"
+              className="glass-pill glass-card-hover px-6 py-3 rounded-2xl text-sm font-semibold text-stone-800 dark:text-[#FFF8F0]"
             >
               Explore {restaurantCount} Restaurants
             </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2">
+            {[
+              { icon: ShieldCheck, title: "Allergy & Diet Safe", sub: `${dishCount.toLocaleString()}+ verified dishes`, tone: "text-emerald-600 dark:text-emerald-400" },
+              { icon: Wallet, title: "Smart Budget Picks", sub: "Honest pricing & combos", tone: "text-[#FF6B35] dark:text-[#FFB347]" },
+              { icon: MapPin, title: "Live Order Map", sub: "Real-time delivery updates", tone: "text-sky-600 dark:text-sky-400" },
+            ].map((feat) => {
+              const Icon = feat.icon;
+              return (
+                <div
+                  key={feat.title}
+                  className="glass-panel glass-card-hover px-3.5 py-3 flex items-center gap-2.5"
+                >
+                  <div className="w-8 h-8 rounded-xl glass-pill flex items-center justify-center shrink-0">
+                    <Icon className={`w-4 h-4 ${feat.tone}`} />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-bold text-stone-900 dark:text-[#FFF8F0] truncate">
+                      {feat.title}
+                    </div>
+                    <div className="text-[10px] text-stone-500 dark:text-[#C4B5A8] truncate">
+                      {feat.sub}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
 

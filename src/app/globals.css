@@ -379,6 +379,15 @@ body {
 
 .pb-safe { padding-bottom: env(safe-area-inset-bottom, 8px); }
 
+/* Hide scrollbars cleanly for Swiggy/Zomato style horizontal carousels */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-orb-drift,
   .animate-float-slow,

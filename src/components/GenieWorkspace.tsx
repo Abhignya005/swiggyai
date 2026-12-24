@@ -710,16 +710,20 @@ export function GenieWorkspace() {
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 sm:px-6 py-5">
         {tab === "home" && (
           <HomeHero
+            token={token}
+            city={user?.default_city || "Bengaluru"}
             searchValue={input}
             onSearchChange={setInput}
             onAskGenie={(prompt) => {
               setTab("chat");
               if (prompt?.trim()) void sendMessage(prompt);
             }}
-            onExplore={() => {
-              setExplorePreset({});
+            onExplore={(preset) => {
+              setExplorePreset(preset || {});
               setTab("explore");
             }}
+            onOpenStudio={() => setTab("intelligence")}
+            onOpenLocation={() => setProfileOpen(true)}
             onVoiceClick={triggerVoiceInput}
             listening={listening}
             onSelectCategory={(cat) => {
@@ -1102,6 +1106,32 @@ export function GenieWorkspace() {
           </div>
         )}
       </main>
+
+      {/* Swiggy / Zomato Floating Sticky View-Cart Pill Bar */}
+      {cart && cart.item_count > 0 && !cartOpen && tab !== "chat" && (
+        <div className="fixed bottom-[76px] lg:bottom-5 inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 z-30 sm:min-w-[340px]">
+          <button
+            type="button"
+            onClick={() => setCartOpen(true)}
+            className="w-full btn-gradient rounded-2xl px-4 py-3 flex items-center justify-between gap-4 shadow-2xl active:scale-[0.98]"
+          >
+            <div className="text-left">
+              <div className="text-xs font-extrabold leading-none">
+                {cart.item_count} {cart.item_count === 1 ? "item" : "items"} · ₹{cart.pricing.total_inr}
+              </div>
+              {cart.restaurant && (
+                <div className="text-[10px] text-white/85 mt-0.5 truncate max-w-[180px]">
+                  {cart.restaurant.name}
+                </div>
+              )}
+            </div>
+            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold">
+              <ShoppingBag className="w-4 h-4" />
+              View Cart →
+            </span>
+          </button>
+        </div>
+      )}
 
       {/* Mobile Frosted Bottom Navigation Bar */}
       <nav

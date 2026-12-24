@@ -540,22 +540,60 @@ export function GenieWorkspace() {
 
   return (
     <div className="min-h-screen flex flex-col pb-24 lg:pb-6">
-      {/* Floating Frosted Glass Navbar */}
-      <header className="sticky top-2.5 z-30 mx-2 sm:mx-4 lg:mx-auto lg:w-full lg:max-w-7xl rounded-[24px] glass-nav transition-colors">
-        <div className="px-4 sm:px-5 h-16 flex items-center justify-between gap-3">
-          {/* Brand */}
+      {/* Single-Row Floating Obsidian Liquid Glass Dock */}
+      <header className="sticky top-3 z-30 mx-2 sm:mx-4 xl:mx-auto xl:w-full xl:max-w-[1320px] rounded-full glass-nav transition-colors">
+        <div className="px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
+          {/* Left: Compact Brand */}
           <button
             type="button"
             onClick={() => setTab("home")}
-            className="text-left focus:outline-none rounded-xl hover:opacity-90 transition"
+            className="text-left focus:outline-none rounded-full pl-1 pr-2 hover:opacity-90 transition shrink-0"
           >
-            <BrandLogo showTagline />
+            <BrandLogo />
           </button>
 
-          {/* Right Controls */}
-          <div className="flex items-center gap-2">
-            {/* Weather hook selector */}
-            <div className="hidden md:flex items-center gap-1.5 rounded-xl glass-pill px-2.5 py-1.5 text-xs">
+          {/* Center: Unified Frosted Tab Capsule (Desktop) */}
+          <nav
+            aria-label="Primary"
+            className="hidden xl:flex items-center gap-0.5 rounded-full glass-capsule p-1"
+          >
+            {(
+              [
+                { key: "home", label: "Home", icon: Home },
+                { key: "chat", label: "Ask Genie", icon: MessageSquare },
+                { key: "intelligence", label: "Studio", icon: Sparkles },
+                { key: "explore", label: "Explore", icon: Compass },
+                { key: "insights", label: "My Genie", icon: BarChart3 },
+                {
+                  key: "orders",
+                  label: orders.length ? `Orders (${orders.length})` : "Orders",
+                  icon: Truck,
+                },
+                { key: "manage", label: "Manage", icon: Settings },
+              ] as Array<{ key: TabKey; label: string; icon: React.ComponentType<{ className?: string }> }>
+            ).map((item) => {
+              const Icon = item.icon;
+              const active = tab === item.key;
+              return (
+                <button
+                  key={item.key}
+                  onClick={() => setTab(item.key)}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all whitespace-nowrap ${
+                    active
+                      ? "btn-gradient text-white"
+                      : "text-stone-600 dark:text-stone-300 hover:bg-white/60 dark:hover:bg-white/10 hover:text-stone-900 dark:hover:text-white"
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  {item.label}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Right: Sleek Utility Pills */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <div className="hidden md:flex items-center gap-1 rounded-full glass-pill px-2.5 py-1.5 text-xs">
               {weather === "CLEAR" ? (
                 <Sun className="w-3.5 h-3.5 text-amber-500" />
               ) : (
@@ -568,26 +606,26 @@ export function GenieWorkspace() {
                 title="Weather"
               >
                 {ALL_WEATHER_CONDITIONS.map((w) => (
-                  <option key={w} value={w} className="bg-white dark:bg-[#211916]">
+                  <option key={w} value={w} className="bg-white dark:bg-[#141114]">
                     {formatLabel(w)}
                   </option>
                 ))}
               </select>
             </div>
 
-            {/* Diet & Allergy Pill */}
             {user && (
               <button
                 onClick={() => setProfileOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl glass-pill hover:border-[#FF6B35]/50 px-2.5 py-1.5 text-xs transition"
+                className="inline-flex items-center gap-1.5 rounded-full glass-pill hover:border-[#FF5E2B]/50 px-2.5 py-1.5 text-xs transition"
+                title="Food Preferences & Account"
               >
-                <Shield className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                <Shield className="w-3.5 h-3.5 text-emerald-500" />
                 <span className="font-semibold text-stone-800 dark:text-stone-100">
                   {formatLabel(user.diet_preference)}
                 </span>
                 {user.allergens.length > 0 && (
-                  <span className="hidden sm:inline rounded-md bg-red-100/90 dark:bg-red-500/25 px-1.5 py-0.5 text-[10px] font-bold text-red-700 dark:text-red-300">
-                    No {user.allergens.map(formatLabel).join(", ")}
+                  <span className="hidden sm:inline rounded-full bg-red-500/20 px-1.5 py-0.2 text-[10px] font-bold text-red-700 dark:text-red-300">
+                    -{user.allergens.length}
                   </span>
                 )}
                 <SlidersHorizontal className="w-3 h-3 text-stone-400" />
@@ -596,15 +634,14 @@ export function GenieWorkspace() {
 
             <ThemeToggle dark={darkMode} onToggle={toggleTheme} />
 
-            {/* Cart Button */}
             <button
               onClick={() => setCartOpen(true)}
-              className="relative inline-flex items-center gap-1.5 rounded-xl btn-gradient px-3.5 py-1.5 text-xs font-semibold text-white"
+              className="relative inline-flex items-center gap-1.5 rounded-full btn-gradient px-3.5 py-1.5 text-xs font-semibold text-white"
             >
               <ShoppingBag className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Cart</span>
               {cart && cart.item_count > 0 && (
-                <span className="ml-0.5 rounded-full bg-stone-950/85 px-1.5 py-0.2 text-[10px] font-bold text-amber-300">
+                <span className="ml-0.5 rounded-full bg-black/75 px-1.5 text-[10px] font-bold text-amber-300">
                   {cart.item_count}
                 </span>
               )}
@@ -612,18 +649,18 @@ export function GenieWorkspace() {
           </div>
         </div>
 
-        {/* Frosted Pill Navigation Tabs */}
-        <div className="px-3 sm:px-5 py-2 flex items-center gap-1.5 border-t border-white/50 dark:border-white/10 overflow-x-auto">
+        {/* Tablet/Medium Tab Row (hidden on xl where single dock fits) */}
+        <div className="xl:hidden px-3 pb-2 flex items-center gap-1 overflow-x-auto border-t border-white/40 dark:border-white/10 pt-1.5">
           {(
             [
               { key: "home", label: "Home", icon: Home },
               { key: "chat", label: "Ask Genie", icon: MessageSquare },
-              { key: "intelligence", label: "Meal Studio", icon: Sparkles },
+              { key: "intelligence", label: "Studio", icon: Sparkles },
               { key: "explore", label: "Explore", icon: Compass },
               { key: "insights", label: "My Genie", icon: BarChart3 },
               {
                 key: "orders",
-                label: `Orders${orders.length ? ` (${orders.length})` : ""}`,
+                label: orders.length ? `Orders (${orders.length})` : "Orders",
                 icon: Truck,
               },
               { key: "manage", label: "Manage", icon: Settings },
@@ -635,13 +672,13 @@ export function GenieWorkspace() {
               <button
                 key={item.key}
                 onClick={() => setTab(item.key)}
-                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap ${
+                className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold transition whitespace-nowrap ${
                   active
-                    ? "btn-gradient text-white shadow-glow"
-                    : "text-stone-600 dark:text-stone-300 hover:bg-white/60 dark:hover:bg-white/10 hover:text-stone-900 dark:hover:text-white"
+                    ? "btn-gradient text-white"
+                    : "text-stone-600 dark:text-stone-300 hover:bg-white/50 dark:hover:bg-white/10"
                 }`}
               >
-                <Icon className="w-3.5 h-3.5" />
+                <Icon className="w-3 h-3" />
                 {item.label}
               </button>
             );

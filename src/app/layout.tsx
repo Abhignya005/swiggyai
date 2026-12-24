@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Twiggy Genie — Food That Understands You",
+  title: "Twiggy Genie — Crave Smarter. Eat Happier.",
   description:
-    "Discover dishes tailored to your cravings, diet, allergies, budget, and plans — order easily and track your meal live.",
+    "Your personal glass-crafted food concierge for diet-safe dishes, smart budgets, group orders, and live route tracking.",
   manifest: "/manifest.json",
 };
 
@@ -24,17 +24,18 @@ export default function RootLayout({
         />
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body className="font-sans min-h-screen ambient-canvas text-stone-900 dark:text-[#FFF8F0] antialiased selection:bg-brand-orange/20 selection:text-brand-deep dark:selection:text-amber-200 relative">
-        {/* Luminous ambient orbs for crisp frosted-glass depth across every view */}
+      <body className="font-sans min-h-screen ambient-canvas text-stone-900 dark:text-[#FAF6F1] antialiased selection:bg-[#FF5E2B]/25 selection:text-[#C2410C] dark:selection:text-amber-200 relative">
+        {/* Aurora glass-refraction mesh + architectural dot grid */}
         <div aria-hidden="true" className="fixed inset-0 -z-10 overflow-hidden pointer-events-none">
-          <div className="ambient-orb animate-orb-drift w-[420px] h-[420px] -top-28 -left-24 bg-[#FF9F1C]/45 dark:bg-[#FF6B35]/35" />
+          <div className="absolute inset-0 ambient-grid" />
+          <div className="ambient-orb animate-orb-drift w-[520px] h-[520px] -top-40 left-[8%] bg-[#FF6B35]/40 dark:bg-[#FF5E2B]/32" />
           <div
-            className="ambient-orb animate-orb-drift w-[460px] h-[460px] top-[18%] -right-32 bg-[#FF6B35]/35 dark:bg-[#FF9F1C]/22"
-            style={{ animationDelay: "4s" }}
+            className="ambient-orb animate-orb-drift w-[480px] h-[480px] -top-20 right-[4%] bg-[#FFB347]/42 dark:bg-[#FFA81A]/24"
+            style={{ animationDelay: "5s" }}
           />
           <div
-            className="ambient-orb animate-orb-drift w-[380px] h-[380px] bottom-[-120px] left-[28%] bg-[#FFD6BA]/70 dark:bg-[#C2410C]/28"
-            style={{ animationDelay: "8s" }}
+            className="ambient-orb animate-orb-drift w-[420px] h-[420px] bottom-[-140px] left-[32%] bg-[#FFD6BA]/65 dark:bg-[#E11D48]/18"
+            style={{ animationDelay: "10s" }}
           />
         </div>
         {children}

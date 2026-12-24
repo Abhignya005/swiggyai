@@ -4,13 +4,10 @@ import React from "react";
 import {
   ArrowRight,
   Compass,
-  MapPin,
   Mic,
   Search,
-  ShieldCheck,
   Sparkles,
   Star,
-  Wallet,
 } from "lucide-react";
 import { FOOD_CATEGORIES, type FoodCategoryMeta } from "@/lib/ui/food-images";
 
@@ -243,47 +240,6 @@ export function HomeHero({
             <div className="font-display text-sm font-bold">North Indian Curries</div>
           </div>
         </button>
-      </section>
-
-      {/* Clean 3-Column Glass Capability Strip (Full Unclipped Text) */}
-      <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {[
-          {
-            icon: ShieldCheck,
-            title: "Diet & Allergy Guard",
-            desc: "Blocks restricted ingredients and custom entered allergies automatically before checkout.",
-            tint: "text-emerald-600 dark:text-emerald-400",
-          },
-          {
-            icon: Wallet,
-            title: "Smart Budget Studio",
-            desc: "Build full meals under any budget, split group orders with friends, or plan your week.",
-            tint: "text-[#FF5E2B] dark:text-[#FFB84D]",
-          },
-          {
-            icon: MapPin,
-            title: "Live Route Tracking",
-            desc: "Follow every stage from kitchen to doorstep with a live simulated delivery map.",
-            tint: "text-sky-600 dark:text-sky-400",
-          },
-        ].map((item) => {
-          const Icon = item.icon;
-          return (
-            <div key={item.title} className="glass-panel glass-card-hover p-5 flex items-start gap-3.5">
-              <div className="w-10 h-10 rounded-2xl glass-pill flex items-center justify-center shrink-0">
-                <Icon className={`w-5 h-5 ${item.tint}`} />
-              </div>
-              <div className="space-y-1">
-                <h3 className="font-display text-sm font-bold text-stone-900 dark:text-[#FAF6F1]">
-                  {item.title}
-                </h3>
-                <p className="text-xs text-stone-600 dark:text-[#A8A09A] leading-relaxed">
-                  {item.desc}
-                </p>
-              </div>
-            </div>
-          );
-        })}
       </section>
 
       {/* Modern Horizontal Glass Category Cards */}

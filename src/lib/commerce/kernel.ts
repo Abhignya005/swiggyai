@@ -15,6 +15,7 @@ import {
   isOrderCancellable,
   isTerminalOrderStatus,
 } from "./state-machine";
+import { buildOrderTrackingTelemetry } from "./tracking";
 import {
   ALL_WEATHER_CONDITIONS,
   ORDER_STAGE_SEQUENCE,
@@ -1622,7 +1623,24 @@ export async function trackOrder(
       `SELECT * FROM order_events WHERE order_id = ? ORDER BY created_at ASC`,
       [orderId]
     );
-    return mapOrderRow(advanced, eventRows.map(mapOrderEventRow));
+    const restMeta = await tx.get<{ city: string; area: string; distance_km: number }>(
+      `SELECT city, area, distance_km FROM restaurants WHERE id = ?`,
+      [advanced.restaurant_id]
+    );
+    const events = eventRows.map(mapOrderEventRow);
+    const mapped = mapOrderRow(advanced, events);
+    mapped.tracking = buildOrderTrackingTelemetry({
+      orderId: mapped.id,
+      status: mapped.status,
+      placedAt: mapped.placed_at,
+      nextTransitionAt: mapped.next_transition_at,
+      events,
+      city: restMeta?.city,
+      area: restMeta?.area,
+      distanceKm: restMeta?.distance_km,
+      deliveryAddress: user.delivery_address,
+    });
+    return mapped;
   });
 }
 
@@ -1640,7 +1658,24 @@ export async function listOrdersForUser(user: UserProfile): Promise<OrderRecord[
         `SELECT * FROM order_events WHERE order_id = ? ORDER BY created_at ASC`,
         [row.id]
       );
-      out.push(mapOrderRow(advanced, eventRows.map(mapOrderEventRow)));
+      const restMeta = await tx.get<{ city: string; area: string; distance_km: number }>(
+        `SELECT city, area, distance_km FROM restaurants WHERE id = ?`,
+        [advanced.restaurant_id]
+      );
+      const events = eventRows.map(mapOrderEventRow);
+      const mapped = mapOrderRow(advanced, events);
+      mapped.tracking = buildOrderTrackingTelemetry({
+        orderId: mapped.id,
+        status: mapped.status,
+        placedAt: mapped.placed_at,
+        nextTransitionAt: mapped.next_transition_at,
+        events,
+        city: restMeta?.city,
+        area: restMeta?.area,
+        distanceKm: restMeta?.distance_km,
+        deliveryAddress: user.delivery_address,
+      });
+      out.push(mapped);
     }
     return out;
   });

@@ -12,6 +12,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { ORDER_STAGE_SEQUENCE, type OrderRecord, type OrderStatus } from "@/lib/types";
+import { LiveDeliveryMap } from "./LiveDeliveryMap";
 import { AllergenWarning } from "./ui/Glass";
 
 const STAGE_META: Record<
@@ -148,6 +149,14 @@ export function OrderTrackerCard({
       </div>
 
       <div className="p-5 space-y-5">
+        {order.tracking && !isCancelled && (
+          <LiveDeliveryMap
+            restaurantName={order.restaurant_name}
+            status={order.status}
+            tracking={order.tracking}
+          />
+        )}
+
         {isCancelled ? (
           <AllergenWarning message={order.cancel_reason || "Order cancelled prior to dispatch."} />
         ) : (

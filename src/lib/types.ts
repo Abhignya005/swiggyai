@@ -262,6 +262,29 @@ export interface OrderEventRecord {
   created_at: string;
 }
 
+export interface OrderTrackingTelemetry {
+  simulated: true;
+  city: string;
+  area: string;
+  delivery_label: string;
+  progress_pct: number;
+  distance_total_km: number;
+  distance_remaining_km: number;
+  stage_started_at: string | null;
+  stage_ends_at: string | null;
+  status_label: string;
+  rider: {
+    name: string;
+    vehicle: string;
+    rating: number;
+    phone_masked: string;
+  } | null;
+  restaurant_coords: { lat: number; lng: number };
+  customer_coords: { lat: number; lng: number };
+  rider_coords: { lat: number; lng: number };
+  route_points: Array<{ x: number; y: number }>;
+}
+
 export interface OrderRecord {
   id: string;
   user_id: string;
@@ -291,6 +314,7 @@ export interface OrderRecord {
   events?: OrderEventRecord[];
   cancellable?: boolean;
   remaining_eta_mins?: number;
+  tracking?: OrderTrackingTelemetry;
 }
 
 export interface GuardrailAuditLog {

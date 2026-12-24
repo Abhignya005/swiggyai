@@ -202,6 +202,9 @@ export async function ensureSchema(db?: DbClient): Promise<void> {
   };
 
   await addColumnIfMissing("orders", "next_transition_at", "TEXT", "TEXT");
+  await addColumnIfMissing("orders", "payment_method", "TEXT NOT NULL DEFAULT 'COD'", "TEXT NOT NULL DEFAULT 'COD'");
+  await addColumnIfMissing("orders", "payment_status", "TEXT NOT NULL DEFAULT 'PAY_ON_DELIVERY'", "TEXT NOT NULL DEFAULT 'PAY_ON_DELIVERY'");
+  await addColumnIfMissing("orders", "payment_upi_id", "TEXT", "TEXT");
   await addColumnIfMissing("users", "role", "TEXT NOT NULL DEFAULT 'CUSTOMER'", "TEXT NOT NULL DEFAULT 'CUSTOMER'");
   await addColumnIfMissing("users", "merchant_restaurant_id", "TEXT", "TEXT");
   await addColumnIfMissing("users", "strict_allergy_mode", "INTEGER NOT NULL DEFAULT 0", "INTEGER NOT NULL DEFAULT 0");

@@ -2,15 +2,27 @@
 
 import React, { useEffect, useState } from "react";
 import {
+  Banknote,
   CheckCircle2,
   ChefHat,
   Clock,
   CloudRain,
+  CreditCard,
   PackageCheck,
   Radio,
+  Smartphone,
   Truck,
+  X,
   XCircle,
 } from "lucide-react";
+
+const CANCEL_REASONS = [
+  "Changed my mind",
+  "Ordered by mistake",
+  "Delivery is taking too long",
+  "Found a better option",
+  "Need to change items or address",
+];
 import { ORDER_STAGE_SEQUENCE, type OrderRecord, type OrderStatus } from "@/lib/types";
 import { LiveDeliveryMap } from "./LiveDeliveryMap";
 import { AllergenWarning } from "./ui/Glass";
@@ -39,6 +51,9 @@ export function OrderTrackerCard({
   const [order, setOrder] = useState<OrderRecord | null>(null);
   const [streamStatus, setStreamStatus] = useState<"connecting" | "live" | "done" | "error">("connecting");
   const [cancelling, setCancelling] = useState(false);
+  const [cancelModalOpen, setCancelModalOpen] = useState(false);
+  const [selectedReason, setSelectedReason] = useState("");
+  const [customReason, setCustomReason] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -91,20 +106,28 @@ export function OrderTrackerCard({
     return () => abort.abort();
   }, [orderId, token]);
 
-  async function handleCancel() {
+  async function submitCancellation() {
     if (!order) return;
+    const reason = (customReason.trim() || selectedReason.trim());
+    if (reason.length < 3) {
+      setErrorMsg("Please select or enter a reason for cancellation.");
+      return;
+    }
     setCancelling(true);
     setErrorMsg(null);
     try {
       const res = await fetch(`/api/orders/${encodeURIComponent(order.id)}/cancel`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ reason: "Cancelled by customer" }),
+        body: JSON.stringify({ reason }),
       });
       const json = await res.json();
       if (!res.ok) setErrorMsg(json.message || json.error || "Cancellation rejected.");
       else {
         setOrder(json.order);
+        setCancelModalOpen(false);
+        setSelectedReason("");
+        setCustomReason("");
         onCancelled?.(json.order);
       }
     } finally {
@@ -203,6 +226,20 @@ export function OrderTrackerCard({
               <CloudRain className="w-3 h-3" /> Rain delay +{order.weather_buffer_mins}m
             </span>
           )}
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/80 dark:bg-white/10 border border-stone-200/70 dark:border-white/15 px-3 py-1 font-semibold text-stone-800 dark:text-stone-100">
+            {order.payment_method === "UPI" ? (
+              <Smartphone className="w-3 h-3 text-[#FF5E2B]" />
+            ) : order.payment_method === "CARD" ? (
+              <CreditCard className="w-3 h-3 text-sky-500" />
+            ) : (
+              <Banknote className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+            )}
+            {order.payment_method === "UPI"
+              ? `UPI${order.payment_upi_id ? ` (${order.payment_upi_id})` : ""} · Paid (Sandbox)`
+              : order.payment_method === "CARD"
+                ? "Card · Paid (Sandbox)"
+                : "Cash on Delivery · Pay at doorstep"}
+          </span>
         </div>
 
         {errorMsg && <AllergenWarning message={errorMsg} />}
@@ -213,7 +250,10 @@ export function OrderTrackerCard({
           </div>
           {order.status !== "DELIVERED" && order.status !== "CANCELLED" && (
             <button
-              onClick={handleCancel}
+              onClick={() => {
+                setErrorMsg(null);
+                setCancelModalOpen(true);
+              }}
               disabled={!order.cancellable || cancelling}
               className={`shrink-0 rounded-xl px-4 py-2 text-xs font-bold transition ${
                 order.cancellable
@@ -225,6 +265,76 @@ export function OrderTrackerCard({
             </button>
           )}
         </div>
+
+        {/* Inline Cancellation Reason Prompt */}
+        {cancelModalOpen && order.cancellable && !isCancelled && (
+          <div className="rounded-2xl border border-red-300/70 dark:border-red-500/40 bg-red-50/90 dark:bg-red-950/40 p-4 space-y-3 animate-fade-up">
+            <div className="flex items-center justify-between">
+              <h4 className="text-xs font-extrabold text-red-900 dark:text-red-200">
+                Why are you cancelling this order?
+              </h4>
+              <button
+                type="button"
+                aria-label="Close cancellation form"
+                onClick={() => setCancelModalOpen(false)}
+                className="text-red-700/70 dark:text-red-300/70 hover:text-red-900"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {CANCEL_REASONS.map((r) => {
+                const active = selectedReason === r && !customReason.trim();
+                return (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => {
+                      setSelectedReason(r);
+                      setCustomReason("");
+                      setErrorMsg(null);
+                    }}
+                    className={`rounded-full px-3 py-1.5 text-[11px] font-semibold border transition ${
+                      active
+                        ? "bg-red-600 text-white border-red-600"
+                        : "bg-white/90 dark:bg-white/10 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-white/15 hover:border-red-400"
+                    }`}
+                  >
+                    {r}
+                  </button>
+                );
+              })}
+            </div>
+            <input
+              type="text"
+              value={customReason}
+              onChange={(e) => {
+                setCustomReason(e.target.value);
+                setErrorMsg(null);
+              }}
+              placeholder="Or type another reason..."
+              maxLength={200}
+              className="w-full rounded-xl border border-red-200 dark:border-red-500/30 bg-white dark:bg-[#1a1214] px-3 py-2 text-xs text-stone-900 dark:text-white placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-red-400/50"
+            />
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setCancelModalOpen(false)}
+                className="rounded-xl border border-stone-300 dark:border-white/20 px-3.5 py-2 text-xs font-semibold text-stone-700 dark:text-stone-200"
+              >
+                Keep Order
+              </button>
+              <button
+                type="button"
+                disabled={cancelling || (customReason.trim().length < 3 && selectedReason.trim().length < 3)}
+                onClick={submitCancellation}
+                className="rounded-xl bg-red-600 hover:bg-red-700 text-white px-4 py-2 text-xs font-bold disabled:opacity-40 transition"
+              >
+                {cancelling ? "Cancelling..." : "Confirm Cancellation"}
+              </button>
+            </div>
+          </div>
+        )}
 
         {order.events && order.events.length > 0 && (
           <div className="rounded-2xl bg-stone-50 dark:bg-[#211916] border border-stone-200/80 dark:border-white/10 p-3.5">

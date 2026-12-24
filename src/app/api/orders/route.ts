@@ -15,6 +15,8 @@ const placeSchema = z.object({
   confirm_high_value: z.boolean().optional().default(false),
   step_up_ack: z.string().optional(),
   idempotency_key: z.string().min(1).max(128).optional(),
+  payment_method: z.enum(["UPI", "COD", "CARD"]).optional(),
+  payment_upi_id: z.string().trim().max(80).optional(),
 });
 
 export async function GET(request: Request) {

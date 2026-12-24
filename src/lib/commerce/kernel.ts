@@ -29,6 +29,8 @@ import {
   type OrderEventRecord,
   type OrderRecord,
   type OrderStatus,
+  type PaymentMethod,
+  type PaymentStatus,
   type PolicyReason,
   type RestaurantRecord,
   type SanitizedDishView,
@@ -145,6 +147,9 @@ interface OrderRow {
   delivered_at: string | null;
   cancelled_at: string | null;
   cancel_reason: string | null;
+  payment_method?: PaymentMethod;
+  payment_status?: PaymentStatus;
+  payment_upi_id?: string | null;
 }
 
 interface OrderEventRow {
@@ -1093,6 +1098,8 @@ export interface PlaceOrderInput {
   confirm_high_value?: boolean;
   step_up_ack?: string;
   idempotency_key?: string;
+  payment_method?: PaymentMethod;
+  payment_upi_id?: string | null;
 }
 
 export async function placeOrder(
@@ -1290,6 +1297,21 @@ export async function placeOrder(
       );
     }
 
+    const paymentMethod: PaymentMethod = input.payment_method ?? "COD";
+    const paymentUpiId =
+      paymentMethod === "UPI" && input.payment_upi_id?.trim()
+        ? input.payment_upi_id.trim().slice(0, 80)
+        : null;
+    if (paymentMethod === "UPI" && paymentUpiId && !/^[\w.-]+@[\w.-]+$/.test(paymentUpiId)) {
+      throw new CommerceError(
+        "INVALID_UPI_ID",
+        "Enter a valid UPI ID (for example: name@okaxis).",
+        400
+      );
+    }
+    const paymentStatus: PaymentStatus =
+      paymentMethod === "COD" ? "PAY_ON_DELIVERY" : "PAID_SANDBOX";
+
     // Atomically consume the single-use lease
     const consumeRes = await tx.run(
       `UPDATE checkout_leases SET used_at = ?
@@ -1310,8 +1332,8 @@ export async function placeOrder(
         items_snapshot_json, subtotal_inr, delivery_fee_inr, taxes_inr, total_inr,
         requires_high_value_confirm, high_value_confirmed, weather_condition,
         status, eta_mins, prep_mins, travel_mins, weather_buffer_mins,
-        placed_at, updated_at, next_transition_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PLACED', ?, ?, ?, ?, ?, ?, ?)`,
+        placed_at, updated_at, next_transition_at, payment_method, payment_status, payment_upi_id
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PLACED', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         orderId,
         user.id,
@@ -1334,8 +1356,18 @@ export async function placeOrder(
         nowIso,
         nowIso,
         nextTransitionAt,
+        paymentMethod,
+        paymentStatus,
+        paymentUpiId,
       ]
     );
+
+    const payLabel =
+      paymentMethod === "COD"
+        ? "Cash on Delivery"
+        : paymentMethod === "UPI"
+          ? `UPI${paymentUpiId ? ` (${paymentUpiId})` : ""} (Sandbox)`
+          : "Card (Sandbox)";
 
     const placedEvent: OrderEventRecord = {
       id: `evt_${crypto.randomUUID().slice(0, 12)}`,
@@ -1345,12 +1377,15 @@ export async function placeOrder(
       to_status: "PLACED",
       actor: surface,
       message: requiresHighValue
-        ? `Order placed with high-value step-up confirmation (₹${cart.pricing.total_inr}).`
-        : `Order placed via verified checkout lease ${lease.confirmation_id.slice(0, 16)}...`,
+        ? `Order placed with high-value confirmation (₹${cart.pricing.total_inr}) · ${payLabel}.`
+        : `Order placed (₹${cart.pricing.total_inr}) · ${payLabel}.`,
       metadata: {
         cart_hash: cart.cart_hash,
         confirmation_id: lease.confirmation_id,
         step_up_ack: input.step_up_ack ?? null,
+        payment_method: paymentMethod,
+        payment_status: paymentStatus,
+        payment_upi_id: paymentUpiId,
       },
       created_at: nowIso,
     };
@@ -1415,6 +1450,9 @@ export async function placeOrder(
       delivered_at: null,
       cancelled_at: null,
       cancel_reason: null,
+      payment_method: paymentMethod,
+      payment_status: paymentStatus,
+      payment_upi_id: paymentUpiId,
       events: [placedEvent],
       cancellable: true,
       remaining_eta_mins: cart.eta.total_eta_mins,
@@ -1508,6 +1546,9 @@ function mapOrderRow(row: OrderRow, events?: OrderEventRecord[]): OrderRecord {
     delivered_at: row.delivered_at,
     cancelled_at: row.cancelled_at,
     cancel_reason: row.cancel_reason,
+    payment_method: (row.payment_method || "COD") as PaymentMethod,
+    payment_status: (row.payment_status || "PAY_ON_DELIVERY") as PaymentStatus,
+    payment_upi_id: row.payment_upi_id ?? null,
     events,
     cancellable: stageIdx >= 0 && stageIdx < ORDER_STAGE_SEQUENCE.indexOf("OUT_FOR_DELIVERY"),
     remaining_eta_mins: remainingEta,

@@ -30,6 +30,9 @@ export type OrderStatus =
   | "DELIVERED"
   | "CANCELLED";
 
+export type PaymentMethod = "UPI" | "COD" | "CARD";
+export type PaymentStatus = "PAID_SANDBOX" | "PAY_ON_DELIVERY";
+
 export type SpiceLevel = "MILD" | "MEDIUM" | "SPICY" | "EXTRA_SPICY";
 
 export const ALL_DIET_PREFERENCES: DietPreference[] = [
@@ -311,6 +314,9 @@ export interface OrderRecord {
   delivered_at: string | null;
   cancelled_at: string | null;
   cancel_reason: string | null;
+  payment_method?: PaymentMethod;
+  payment_status?: PaymentStatus;
+  payment_upi_id?: string | null;
   events?: OrderEventRecord[];
   cancellable?: boolean;
   remaining_eta_mins?: number;

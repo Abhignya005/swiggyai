@@ -2,16 +2,19 @@
 
 import React, { useEffect, useState } from "react";
 import {
+  Banknote,
   Clock,
   CloudRain,
+  CreditCard,
   Minus,
   Plus,
   ShoppingBag,
+  Smartphone,
   Trash2,
   X,
 } from "lucide-react";
 import { getDishImage } from "@/lib/ui/food-images";
-import type { CartView, OrderRecord } from "@/lib/types";
+import type { CartView, OrderRecord, PaymentMethod } from "@/lib/types";
 import { AllergenWarning, GradientButton } from "./ui/Glass";
 
 export function CartDrawer({
@@ -32,6 +35,8 @@ export function CartDrawer({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hvChecked, setHvChecked] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("UPI");
+  const [upiId, setUpiId] = useState("");
   const [leaseSecondsLeft, setLeaseSecondsLeft] = useState<number>(0);
 
   useEffect(() => {
@@ -123,6 +128,8 @@ export function CartDrawer({
           confirmation_id: cart.active_lease.confirmation_id,
           confirm_high_value: cart.active_lease.requires_high_value_confirm ? hvChecked : false,
           step_up_ack: hvChecked ? "User confirmed high-value order" : undefined,
+          payment_method: paymentMethod,
+          payment_upi_id: paymentMethod === "UPI" && upiId.trim() ? upiId.trim() : undefined,
         }),
       });
       const json = await res.json();
@@ -289,6 +296,68 @@ export function CartDrawer({
                 </div>
               </div>
 
+              {/* Payment Method Selector (UPI / Cash on Delivery / Card) */}
+              <div className="rounded-2xl bg-stone-50 dark:bg-[#211916] border border-stone-200 dark:border-white/10 p-4 space-y-2.5 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-stone-900 dark:text-[#FFF8F0]">
+                    Payment Method
+                  </span>
+                  <span className="text-[10px] font-semibold text-stone-500 dark:text-[#C4B5A8]">
+                    {paymentMethod === "COD" ? "Pay at doorstep" : "Sandbox mode"}
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      { id: "UPI", label: "UPI", icon: Smartphone },
+                      { id: "COD", label: "Cash", icon: Banknote },
+                      { id: "CARD", label: "Card", icon: CreditCard },
+                    ] as Array<{
+                      id: PaymentMethod;
+                      label: string;
+                      icon: React.ComponentType<{ className?: string }>;
+                    }>
+                  ).map((opt) => {
+                    const Icon = opt.icon;
+                    const active = paymentMethod === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setPaymentMethod(opt.id)}
+                        className={`rounded-xl px-2.5 py-2.5 border flex flex-col items-center gap-1 font-semibold transition ${
+                          active
+                            ? "btn-gradient text-white border-transparent"
+                            : "bg-white dark:bg-white/5 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-white/15 hover:border-[#FF5E2B]/50"
+                        }`}
+                      >
+                        <Icon className="w-4 h-4" />
+                        <span className="text-[11px]">{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {paymentMethod === "UPI" && (
+                  <input
+                    type="text"
+                    value={upiId}
+                    onChange={(e) => setUpiId(e.target.value)}
+                    placeholder="Optional UPI ID (e.g. name@okaxis)"
+                    className="w-full rounded-xl border border-stone-200 dark:border-white/15 bg-white dark:bg-white/5 px-3 py-2 text-xs text-stone-900 dark:text-white placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-[#FF5E2B]/40"
+                  />
+                )}
+                {paymentMethod === "COD" && (
+                  <p className="text-[11px] text-stone-600 dark:text-[#C4B5A8]">
+                    Pay <strong>₹{cart.pricing.total_inr}</strong> in cash or UPI to your delivery partner upon arrival.
+                  </p>
+                )}
+                {paymentMethod === "CARD" && (
+                  <p className="text-[11px] text-stone-600 dark:text-[#C4B5A8]">
+                    Simulated sandbox card payment — no real card will be charged.
+                  </p>
+                )}
+              </div>
+
               {/* Price lock status */}
               {lease && leaseSecondsLeft > 0 && (
                 <div className="rounded-2xl border border-emerald-400/60 bg-emerald-50 dark:bg-emerald-950/40 px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-emerald-900 dark:text-emerald-300">
@@ -347,7 +416,9 @@ export function CartDrawer({
                     ? "Placing Order..."
                     : requiresHv && !hvChecked
                       ? "Confirm Above to Order"
-                      : `Place Order · ₹${cart.pricing.total_inr}`}
+                      : paymentMethod === "COD"
+                        ? `Place COD Order · ₹${cart.pricing.total_inr}`
+                        : `Pay via ${paymentMethod} · ₹${cart.pricing.total_inr}`}
                 </GradientButton>
               </div>
             )}

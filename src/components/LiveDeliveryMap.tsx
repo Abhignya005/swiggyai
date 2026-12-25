@@ -102,7 +102,7 @@ export function LiveDeliveryMap({
     .slice(0, 2);
 
   return (
-    <div className="rounded-2xl overflow-hidden border border-stone-200/80 dark:border-white/10 bg-[#FAF3EB] dark:bg-[#1E1613]">
+    <div className="rounded-2xl overflow-hidden border border-stone-200/80 dark:border-white/12 bg-[#F8F3EC] dark:bg-[#131117]">
       {/* Interactive Route Canvas */}
       <div className="relative w-full aspect-[16/9] max-h-[260px] overflow-hidden">
         <svg
@@ -270,7 +270,7 @@ export function LiveDeliveryMap({
       </div>
 
       {/* Rider & Status Strip */}
-      <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-2 bg-white/75 dark:bg-[#251B17] border-t border-stone-200/70 dark:border-white/10">
+      <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-2 bg-white/80 dark:bg-[#19161D] border-t border-stone-200/70 dark:border-white/10">
         {tracking.rider ? (
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#FF6B35] to-[#FF9F1C] text-white text-[11px] font-bold flex items-center justify-center shadow">
@@ -303,3 +303,4 @@ export function LiveDeliveryMap({
     </div>
   );
 }
+

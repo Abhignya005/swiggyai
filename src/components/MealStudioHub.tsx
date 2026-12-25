@@ -156,7 +156,7 @@ export function MealStudioHub({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-2">
+      <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto no-scrollbar rounded-full glass-capsule p-1">
         {[
           { k: "rag_budget_group", label: "Search, Budget & Group", icon: Users },
           { k: "imagine", label: "What-If Planner", icon: FlaskConical },
@@ -168,13 +168,13 @@ export function MealStudioHub({
             <button
               key={t.k}
               onClick={() => setStudioTab(t.k as typeof studioTab)}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold border transition ${
+              className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition whitespace-nowrap ${
                 studioTab === t.k
-                  ? "btn-gradient text-white border-transparent shadow-md"
-                  : "glass-panel text-stone-700 dark:text-stone-200 hover:border-brand-400"
+                  ? "btn-gradient text-white"
+                  : "text-stone-600 dark:text-stone-300 hover:bg-white/60 dark:hover:bg-white/10"
               }`}
             >
-              <Icon className={`w-3.5 h-3.5 ${studioTab === t.k ? "text-white" : "text-brand-500"}`} />
+              <Icon className={`w-3.5 h-3.5 ${studioTab === t.k ? "text-white" : "text-[#FF5E2B]"}`} />
               {t.label}
             </button>
           );

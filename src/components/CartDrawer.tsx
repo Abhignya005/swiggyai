@@ -191,7 +191,7 @@ export function CartDrawer({
           ) : (
             <>
               {cart.restaurant && cart.eta && (
-                <div className="rounded-2xl bg-[#FFF1E6]/80 dark:bg-[#2D201B] border border-[#FFD6BA] dark:border-white/10 p-3 flex items-center justify-between text-xs">
+                <div className="rounded-2xl bg-[#FFF1E6]/80 dark:bg-white/[0.06] border border-[#FFD6BA] dark:border-white/12 p-3 flex items-center justify-between text-xs">
                   <div>
                     <div className="font-bold text-stone-900 dark:text-[#FFF8F0]">
                       {cart.restaurant.name}
@@ -223,7 +223,7 @@ export function CartDrawer({
                 {cart.items.map((item) => (
                   <div
                     key={item.dish_id}
-                    className="flex items-center gap-3 rounded-2xl bg-white dark:bg-[#2D201B]/80 border border-stone-200/80 dark:border-white/10 p-2.5"
+                    className="flex items-center gap-3 rounded-2xl bg-white dark:bg-white/[0.05] border border-stone-200/80 dark:border-white/10 p-2.5"
                   >
                     <img
                       src={getDishImage(item.name)}
@@ -239,7 +239,7 @@ export function CartDrawer({
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <div className="flex items-center rounded-xl border border-stone-200 dark:border-white/15 bg-stone-50 dark:bg-[#181412]">
+                      <div className="flex items-center rounded-xl border border-stone-200 dark:border-white/15 bg-stone-50 dark:bg-black/40">
                         <button
                           onClick={() => updateQty(item.dish_id, item.quantity - 1)}
                           disabled={busy}
@@ -270,7 +270,7 @@ export function CartDrawer({
               ))}
 
               {/* Calm high-opacity bill summary */}
-              <div className="rounded-2xl bg-stone-50 dark:bg-[#211916] border border-stone-200 dark:border-white/10 p-4 space-y-2 text-xs">
+              <div className="rounded-2xl bg-stone-50 dark:bg-white/[0.05] border border-stone-200 dark:border-white/10 p-4 space-y-2 text-xs">
                 <div className="flex justify-between text-stone-600 dark:text-[#C4B5A8]">
                   <span>Item Subtotal</span>
                   <span>₹{cart.pricing.subtotal_inr}</span>
@@ -297,7 +297,7 @@ export function CartDrawer({
               </div>
 
               {/* Payment Method Selector (UPI / Cash on Delivery / Card) */}
-              <div className="rounded-2xl bg-stone-50 dark:bg-[#211916] border border-stone-200 dark:border-white/10 p-4 space-y-2.5 text-xs">
+              <div className="rounded-2xl bg-stone-50 dark:bg-white/[0.05] border border-stone-200 dark:border-white/10 p-4 space-y-2.5 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-stone-900 dark:text-[#FFF8F0]">
                     Payment Method
@@ -362,7 +362,7 @@ export function CartDrawer({
               {lease && leaseSecondsLeft > 0 && (
                 <div className="rounded-2xl border border-emerald-400/60 bg-emerald-50 dark:bg-emerald-950/40 px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-emerald-900 dark:text-emerald-300">
                   <span>Bill ready &amp; price locked</span>
-                  <span className="font-mono text-[11px] bg-white dark:bg-[#181412] px-2 py-0.5 rounded-full">
+                  <span className="font-mono text-[11px] bg-white dark:bg-black/50 px-2 py-0.5 rounded-full">
                     {Math.floor(leaseSecondsLeft / 60)}:{String(leaseSecondsLeft % 60).padStart(2, "0")}
                   </span>
                 </div>
@@ -394,7 +394,7 @@ export function CartDrawer({
               <button
                 onClick={handlePreview}
                 disabled={busy}
-                className="w-full rounded-2xl bg-stone-900 dark:bg-[#FFF8F0] dark:text-[#181412] px-4 py-3.5 text-sm font-bold text-white hover:opacity-95 transition disabled:opacity-50"
+                className="w-full rounded-full bg-stone-900 dark:bg-white dark:text-stone-950 px-4 py-3.5 text-sm font-bold text-white hover:opacity-95 transition disabled:opacity-50"
               >
                 {busy ? "Preparing Bill..." : "Review Bill & Proceed"}
               </button>

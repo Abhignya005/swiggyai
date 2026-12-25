@@ -148,7 +148,7 @@ export function OrderTrackerCard({
 
   return (
     <div className="glass-premium overflow-hidden animate-fade-up">
-      <div className="bg-gradient-to-r from-[#211916] to-[#382A24] px-5 py-4 text-white flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-gradient-to-r from-[#16131A] via-[#1D1619] to-[#271812] border-b border-white/10 px-5 py-4 text-white flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2 flex-wrap">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-300">
@@ -337,7 +337,7 @@ export function OrderTrackerCard({
         )}
 
         {order.events && order.events.length > 0 && (
-          <div className="rounded-2xl bg-stone-50 dark:bg-[#211916] border border-stone-200/80 dark:border-white/10 p-3.5">
+          <div className="rounded-2xl bg-stone-50 dark:bg-white/[0.04] border border-stone-200/80 dark:border-white/10 p-3.5">
             <div className="text-[11px] font-semibold text-stone-600 dark:text-[#FFB347] mb-2">
               Order Updates
             </div>

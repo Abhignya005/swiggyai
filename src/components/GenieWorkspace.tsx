@@ -743,7 +743,41 @@ export function GenieWorkspace() {
         {tab === "chat" && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
             {/* Conversational Chat */}
-            <section className="lg:col-span-8 flex flex-col rounded-3xl glass-panel overflow-hidden h-[calc(100vh-12.5rem)] min-h-[540px]">
+            <section className="lg:col-span-8 flex flex-col rounded-3xl glass-premium overflow-hidden h-[calc(100vh-11rem)] min-h-[540px]">
+              {/* Concierge Header */}
+              <div className="px-5 py-3.5 border-b border-stone-200/60 dark:border-white/10 flex items-center justify-between gap-3 bg-white/40 dark:bg-white/[0.03]">
+                <div className="flex items-center gap-3">
+                  <GenieAvatar size={36} active={sending} />
+                  <div>
+                    <div className="font-display text-sm font-extrabold text-stone-900 dark:text-[#FAF6F1] flex items-center gap-2">
+                      Genie Food Concierge
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse-dot" />
+                        Online
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-stone-500 dark:text-[#A8A09A]">
+                      {user ? `${formatLabel(user.diet_preference)} · ${user.default_city}` : "Safe ordering mode"}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMessages([
+                      {
+                        id: `welcome_${Date.now()}`,
+                        role: "assistant",
+                        content:
+                          "Fresh chat started! Tell me what you're craving, your budget, or how many people you're ordering for.",
+                      },
+                    ]);
+                  }}
+                  className="rounded-full glass-pill px-3 py-1.5 text-[11px] font-semibold text-stone-700 dark:text-stone-200 hover:border-[#FF5E2B]/50 transition"
+                >
+                  New chat
+                </button>
+              </div>
               {/* Messages */}
               <div className="flex-1 overflow-y-auto p-5 space-y-4">
                 {messages.map((m) => (
@@ -843,44 +877,44 @@ export function GenieWorkspace() {
               </div>
 
               {/* Quick Suggestions */}
-              <div className="px-4 py-2.5 border-t border-stone-200/60 dark:border-white/10 bg-white/40 dark:bg-black/20 flex gap-2 overflow-x-auto">
+              <div className="px-4 py-2 border-t border-stone-200/50 dark:border-white/10 bg-white/30 dark:bg-white/[0.02] flex gap-1.5 overflow-x-auto no-scrollbar">
                 {suggestedActions.map((prompt) => (
                   <button
                     key={prompt}
                     onClick={() => sendMessage(prompt)}
                     disabled={sending}
-                    className="shrink-0 inline-flex items-center gap-1 rounded-full border border-stone-200/90 dark:border-white/15 bg-white/80 dark:bg-white/10 px-3 py-1 text-[11px] font-medium text-stone-700 dark:text-stone-200 hover:border-brand-400 hover:text-brand-600 dark:hover:text-amber-300 transition"
+                    className="shrink-0 inline-flex items-center gap-1 rounded-full glass-pill px-3 py-1 text-[11px] font-medium text-stone-700 dark:text-stone-200 hover:border-[#FF5E2B]/60 hover:text-[#FF5E2B] dark:hover:text-[#FFB84D] transition"
                   >
-                    <Sparkles className="w-3 h-3 text-brand-500" />
+                    <Sparkles className="w-3 h-3 text-[#FF5E2B]" />
                     {prompt}
                   </button>
                 ))}
               </div>
 
-              {/* Chat Composer */}
+              {/* Liquid-Glass Chat Composer */}
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
                   void sendMessage();
                 }}
-                className="p-3 border-t border-stone-200/70 dark:border-white/10 bg-white/70 dark:bg-[#211916]/80 backdrop-blur-md flex items-center gap-2"
+                className="p-3 border-t border-stone-200/60 dark:border-white/10 bg-white/55 dark:bg-white/[0.04] backdrop-blur-xl flex items-center gap-2"
               >
                 <select
                   value={voiceLang}
                   onChange={(e) => setVoiceLang(e.target.value as "en-IN" | "hi-IN" | "te-IN")}
                   aria-label="Voice language"
-                  className="hidden sm:block rounded-xl border border-stone-200 dark:border-white/15 bg-white/80 dark:bg-white/5 px-2 py-2.5 text-[11px] font-medium text-stone-700 dark:text-stone-200"
+                  className="hidden sm:block rounded-full glass-pill px-2.5 py-2 text-[11px] font-semibold text-stone-700 dark:text-stone-200 focus:outline-none"
                 >
-                  <option value="en-IN">EN</option>
-                  <option value="hi-IN">HI</option>
-                  <option value="te-IN">TE</option>
+                  <option value="en-IN" className="bg-white dark:bg-[#141114]">EN</option>
+                  <option value="hi-IN" className="bg-white dark:bg-[#141114]">HI</option>
+                  <option value="te-IN" className="bg-white dark:bg-[#141114]">TE</option>
                 </select>
                 <button
                   type="button"
                   onClick={() => setVisionOpen(true)}
                   title="Upload food photo or menu"
                   aria-label="Upload food photo or menu"
-                  className="rounded-xl border border-stone-200 dark:border-white/15 bg-white/80 dark:bg-white/5 px-3 py-2.5 text-stone-600 dark:text-stone-300 hover:border-brand-400 transition"
+                  className="h-9 w-9 rounded-full glass-pill flex items-center justify-center text-stone-600 dark:text-stone-300 hover:text-[#FF5E2B] transition shrink-0"
                 >
                   <Camera className="w-4 h-4" />
                 </button>
@@ -889,10 +923,10 @@ export function GenieWorkspace() {
                   onClick={triggerVoiceInput}
                   title="Speak your order"
                   aria-label="Voice input"
-                  className={`rounded-xl border px-3 py-2.5 transition ${
+                  className={`h-9 w-9 rounded-full flex items-center justify-center transition shrink-0 ${
                     listening
-                      ? "bg-red-600 border-red-600 text-white animate-pulse"
-                      : "bg-white/80 dark:bg-white/5 border-stone-200 dark:border-white/15 text-stone-600 dark:text-stone-300 hover:border-brand-400"
+                      ? "bg-red-600 text-white animate-pulse"
+                      : "glass-pill text-stone-600 dark:text-stone-300 hover:text-[#FF5E2B]"
                   }`}
                 >
                   <Mic className="w-4 h-4" />
@@ -909,10 +943,10 @@ export function GenieWorkspace() {
                   }}
                   title={ttsEnabled ? "Mute voice replies" : "Read Genie replies aloud"}
                   aria-label="Toggle voice replies"
-                  className={`rounded-xl border px-3 py-2.5 transition ${
+                  className={`h-9 w-9 rounded-full flex items-center justify-center transition shrink-0 ${
                     ttsEnabled
-                      ? "bg-emerald-600 border-emerald-600 text-white"
-                      : "bg-white/80 dark:bg-white/5 border-stone-200 dark:border-white/15 text-stone-600 dark:text-stone-300 hover:border-brand-400"
+                      ? "bg-emerald-600 text-white"
+                      : "glass-pill text-stone-600 dark:text-stone-300 hover:text-[#FF5E2B]"
                   }`}
                 >
                   {ttsEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}

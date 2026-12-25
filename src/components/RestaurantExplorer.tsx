@@ -55,6 +55,8 @@ export function RestaurantExplorer({
   } | null>(null);
   const [menuLoading, setMenuLoading] = useState(false);
   const [addingId, setAddingId] = useState<string | null>(null);
+  const [menuSearch, setMenuSearch] = useState("");
+  const [menuFilter, setMenuFilter] = useState<"ALL" | "SAFE" | "VEG" | "JAIN" | "BLOCKED">("ALL");
 
   function fmt(s: string): string {
     return s
@@ -107,6 +109,8 @@ export function RestaurantExplorer({
 
   async function openMenu(rest: SanitizedRestaurantView) {
     setSelectedRest(rest);
+    setMenuSearch("");
+    setMenuFilter("ALL");
     setMenuLoading(true);
     try {
       const res = await fetch(
@@ -174,10 +178,10 @@ export function RestaurantExplorer({
                 onChange={(e) => setSearchText(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && fetchRestaurants()}
                 placeholder="Search cuisine, area, name..."
-                className="w-full rounded-xl bg-white/75 dark:bg-[#211916]/80 border border-white/80 dark:border-white/10 pl-8 pr-3 py-2 text-xs text-stone-900 dark:text-[#FFF8F0] focus:outline-none focus:ring-2 focus:ring-[#FF6B35]/50"
+                className="w-full rounded-full glass-capsule pl-8 pr-3 py-2 text-xs text-stone-900 dark:text-[#FAF6F1] placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-[#FF5E2B]/50"
               />
             </div>
-            <GradientButton onClick={() => fetchRestaurants()} className="px-3.5 py-2 text-xs rounded-xl">
+            <GradientButton onClick={() => fetchRestaurants()} className="px-4 py-2 text-xs rounded-full">
               Filter
             </GradientButton>
           </div>
@@ -186,29 +190,29 @@ export function RestaurantExplorer({
             <select
               value={city}
               onChange={(e) => setCity(e.target.value)}
-              className="rounded-xl bg-white/75 dark:bg-[#211916]/80 border border-white/80 dark:border-white/10 px-2 py-1.5 text-xs text-stone-800 dark:text-[#FFF8F0]"
+              className="rounded-full glass-pill px-3 py-1.5 text-xs text-stone-800 dark:text-[#FAF6F1] focus:outline-none"
             >
-              <option value="">All Cities</option>
+              <option value="" className="bg-white dark:bg-[#141114]">All Cities</option>
               {["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Pune", "Chennai"].map((c) => (
-                <option key={c} value={c}>{c}</option>
+                <option key={c} value={c} className="bg-white dark:bg-[#141114]">{c}</option>
               ))}
             </select>
             <select
               value={diet}
               onChange={(e) => setDiet(e.target.value)}
-              className="rounded-xl bg-white/75 dark:bg-[#211916]/80 border border-white/80 dark:border-white/10 px-2 py-1.5 text-xs text-stone-800 dark:text-[#FFF8F0]"
+              className="rounded-full glass-pill px-3 py-1.5 text-xs text-stone-800 dark:text-[#FAF6F1] focus:outline-none"
             >
-              <option value="">Any Diet</option>
-              <option value="PURE_VEG">Pure Veg</option>
-              <option value="JAIN">Jain</option>
-              <option value="VEGAN">Vegan</option>
+              <option value="" className="bg-white dark:bg-[#141114]">Any Diet</option>
+              <option value="PURE_VEG" className="bg-white dark:bg-[#141114]">Pure Veg</option>
+              <option value="JAIN" className="bg-white dark:bg-[#141114]">Jain</option>
+              <option value="VEGAN" className="bg-white dark:bg-[#141114]">Vegan</option>
             </select>
-            <label className="flex items-center justify-center gap-1.5 rounded-xl bg-white/75 dark:bg-[#211916]/80 border border-white/80 dark:border-white/10 px-2 py-1.5 text-xs cursor-pointer text-stone-800 dark:text-[#FFF8F0]">
+            <label className="flex items-center justify-center gap-1.5 rounded-full glass-pill px-2.5 py-1.5 text-xs cursor-pointer text-stone-800 dark:text-[#FAF6F1]">
               <input
                 type="checkbox"
                 checked={openOnly}
                 onChange={(e) => setOpenOnly(e.target.checked)}
-                className="accent-[#FF6B35]"
+                className="accent-[#FF5E2B]"
               />
               Open
             </label>
@@ -353,23 +357,91 @@ export function RestaurantExplorer({
               </div>
             </div>
 
+            {/* Sticky Swiggy/Zomato Style In-Menu Search & Filter Strip */}
+            <div className="px-4 py-3 border-b border-stone-200/60 dark:border-white/10 flex flex-col sm:flex-row sm:items-center gap-2.5">
+              <div className="relative flex-1">
+                <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  value={menuSearch}
+                  onChange={(e) => setMenuSearch(e.target.value)}
+                  placeholder={`Search dishes in ${selectedRest.name}...`}
+                  className="w-full rounded-full glass-capsule pl-8 pr-3 py-1.5 text-xs text-stone-900 dark:text-[#FAF6F1] placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-[#FF5E2B]/40"
+                />
+              </div>
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                {(
+                  [
+                    { id: "ALL", label: "All" },
+                    { id: "SAFE", label: "Safe for you" },
+                    { id: "VEG", label: "Veg" },
+                    { id: "JAIN", label: "Jain" },
+                    { id: "BLOCKED", label: "Avoided" },
+                  ] as const
+                ).map((chip) => (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    onClick={() => setMenuFilter(chip.id)}
+                    className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+                      menuFilter === chip.id
+                        ? "btn-gradient text-white"
+                        : "glass-pill text-stone-600 dark:text-stone-300 hover:border-[#FF5E2B]/50"
+                    }`}
+                  >
+                    {chip.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {/* Dish cards */}
-            <div className="p-4 space-y-3 max-h-[600px] overflow-y-auto">
+            <div className="p-4 space-y-3 max-h-[580px] overflow-y-auto">
               {menuLoading ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <SkeletonCard />
                   <SkeletonCard />
                 </div>
-              ) : (
-                dishes.map((dish) => {
+              ) : (() => {
+                const q = menuSearch.trim().toLowerCase();
+                const visibleDishes = dishes.filter((d) => {
+                  if (q && !`${d.name} ${d.description} ${d.category}`.toLowerCase().includes(q)) {
+                    return false;
+                  }
+                  if (menuFilter === "SAFE") return d.guardrail_status === "ALLOWED";
+                  if (menuFilter === "BLOCKED") return d.guardrail_status === "BLOCKED";
+                  if (menuFilter === "JAIN") return d.is_jain_compatible;
+                  if (menuFilter === "VEG") return d.diet_tag === "VEG" || d.diet_tag === "JAIN" || d.diet_tag === "VEGAN";
+                  return true;
+                });
+                if (visibleDishes.length === 0) {
+                  return (
+                    <div className="text-center py-8 text-xs text-stone-500 dark:text-[#A8A09A]">
+                      No dishes match your filter.{" "}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMenuSearch("");
+                          setMenuFilter("ALL");
+                        }}
+                        className="text-[#FF5E2B] font-semibold hover:underline"
+                      >
+                        Reset
+                      </button>
+                    </div>
+                  );
+                }
+                return visibleDishes.map((dish) => {
                   const isBlocked = dish.guardrail_status === "BLOCKED";
+                  const isVegLike = dish.diet_tag === "VEG" || dish.diet_tag === "JAIN" || dish.diet_tag === "VEGAN";
+                  const dotColor = dish.diet_tag === "NON_VEG" ? "border-red-600 text-red-600" : dish.diet_tag === "EGG" ? "border-amber-600 text-amber-600" : "border-emerald-600 text-emerald-600";
+                  const dotFill = dish.diet_tag === "NON_VEG" ? "bg-red-600" : dish.diet_tag === "EGG" ? "bg-amber-500" : "bg-emerald-600";
                   return (
                     <div
                       key={dish.id}
                       className={`rounded-2xl p-3.5 transition-all ${
                         isBlocked
-                          ? "surface-readable border-red-300/80 dark:border-red-500/40"
-                          : "surface-readable hover:shadow-glass"
+                          ? "surface-readable border-red-400/50 dark:border-red-500/40"
+                          : "surface-readable glass-card-hover"
                       }`}
                     >
                       <div className="flex gap-3.5 items-start">
@@ -378,46 +450,57 @@ export function RestaurantExplorer({
                             src={getDishImage(dish.name, dish.category)}
                             alt={dish.name}
                             loading="lazy"
-                            className={`w-full h-full object-cover ${isBlocked ? "opacity-60 grayscale-[35%]" : ""}`}
+                            className={`w-full h-full object-cover ${isBlocked ? "opacity-55 grayscale-[40%]" : ""}`}
                           />
+                          {dish.is_bestseller && !isBlocked && (
+                            <span className="absolute top-1.5 left-1.5 rounded-md bg-amber-500 text-stone-950 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wide shadow">
+                              ★ Best
+                            </span>
+                          )}
                         </div>
 
                         <div className="min-w-0 flex-1 space-y-1.5">
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="font-display font-bold text-sm text-stone-900 dark:text-[#FFF8F0]">
+                              {/* Authentic Indian Veg / Non-Veg / Egg Square Marker */}
+                              <span
+                                title={fmt(dish.diet_tag)}
+                                className={`inline-flex items-center justify-center w-3.5 h-3.5 rounded-[3px] border-[1.5px] shrink-0 ${dotColor}`}
+                              >
+                                <span className={`w-1.5 h-1.5 rounded-full ${dotFill}`} />
+                              </span>
+                              <span className="font-display font-bold text-sm text-stone-900 dark:text-[#FAF6F1]">
                                 {dish.name}
                               </span>
-                              <span
-                                className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md border ${
-                                  dish.diet_tag === "NON_VEG"
-                                    ? "bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300 border-red-200 dark:border-red-500/40"
-                                    : dish.diet_tag === "EGG"
-                                      ? "bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200"
-                                      : "bg-emerald-50 dark:bg-emerald-950/60 text-[#15803D] dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/40"
-                                }`}
-                              >
-                                {fmt(dish.diet_tag)}
-                              </span>
+                              {isVegLike && dish.is_jain_compatible && (
+                                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                                  Jain
+                                </span>
+                              )}
+                              {dish.spice_level && (
+                                <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-orange-500/10 text-orange-700 dark:text-amber-300">
+                                  {fmt(dish.spice_level)}
+                                </span>
+                              )}
                               {isBlocked ? (
-                                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-red-700 text-white">
+                                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-600 text-white">
                                   <ShieldAlert className="w-3 h-3" />
                                   Avoid
                                 </span>
                               ) : (
-                                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-[#15803D] text-white">
+                                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600/90 text-white">
                                   <ShieldCheck className="w-3 h-3" />
-                                  Safe for you
+                                  Safe
                                 </span>
                               )}
                             </div>
 
-                            <div className="text-sm font-extrabold text-stone-900 dark:text-[#FFF8F0] shrink-0">
+                            <div className="text-sm font-extrabold text-stone-900 dark:text-[#FAF6F1] shrink-0">
                               ₹{dish.price_inr}
                             </div>
                           </div>
 
-                          <p className="text-xs text-stone-600 dark:text-[#C4B5A8] line-clamp-2">
+                          <p className="text-xs text-stone-600 dark:text-[#A8A09A] line-clamp-2">
                             {dish.description}
                           </p>
 
@@ -426,9 +509,9 @@ export function RestaurantExplorer({
                               {dish.allergens.map((a) => (
                                 <span
                                   key={a}
-                                  className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-stone-100 dark:bg-[#382A24] text-stone-600 dark:text-[#C4B5A8]"
+                                  className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-stone-100 dark:bg-white/[0.08] text-stone-600 dark:text-stone-300"
                                 >
-                                  Contains: {fmt(a)}
+                                  {fmt(a)}
                                 </span>
                               ))}
                             </div>
@@ -446,28 +529,29 @@ export function RestaurantExplorer({
                             {isBlocked || !selectedRest.is_open ? (
                               <button
                                 disabled
-                                className="inline-flex items-center gap-1 rounded-xl border border-stone-200 dark:border-white/15 bg-stone-100 dark:bg-white/5 px-3 py-1.5 text-xs font-semibold text-stone-400 cursor-not-allowed"
+                                className="inline-flex items-center gap-1 rounded-full border border-stone-200 dark:border-white/15 bg-stone-100 dark:bg-white/5 px-3 py-1.5 text-xs font-semibold text-stone-400 cursor-not-allowed"
                               >
                                 <Lock className="w-3 h-3" />
-                                {!selectedRest.is_open ? "Closed" : "Unavailable for diet"}
+                                {!selectedRest.is_open ? "Closed" : "Unavailable"}
                               </button>
                             ) : (
-                              <GradientButton
+                              <button
+                                type="button"
                                 onClick={() => tryAddDish(dish)}
                                 disabled={addingId === dish.id}
-                                className="px-3.5 py-1.5 text-xs rounded-xl"
+                                className="btn-gradient inline-flex items-center gap-1 px-4 py-1.5 text-xs font-bold rounded-full"
                               >
                                 <Plus className="w-3.5 h-3.5" />
-                                Add
-                              </GradientButton>
+                                {addingId === dish.id ? "Adding..." : "Add"}
+                              </button>
                             )}
                           </div>
                         </div>
                       </div>
                     </div>
                   );
-                })
-              )}
+                });
+              })()}
             </div>
           </div>
         )}

@@ -14,6 +14,16 @@ const chatSchema = z.object({
   message: z.string().min(1).max(1500),
   selected_restaurant_id: z.string().nullable().optional(),
   active_order_id: z.string().nullable().optional(),
+  decision_mode: z
+    .enum([
+      "balanced",
+      "lowest_price",
+      "fastest",
+      "highest_rated",
+      "variety",
+      "preference_match",
+    ])
+    .optional(),
 });
 
 /**
@@ -77,12 +87,18 @@ export async function POST(request: Request) {
         const result = await runGenieChatTurn(user, parsed.data.message, {
           selected_restaurant_id: parsed.data.selected_restaurant_id,
           active_order_id: parsed.data.active_order_id,
+          decision_mode: parsed.data.decision_mode,
         });
 
         // Stream each tool trace event visibly
         for (const trace of result.traces) {
           send("trace", trace);
           await new Promise((r) => setTimeout(r, 90));
+        }
+
+        // Stream structured server-verified recommendation cards
+        if (result.recommendations && result.recommendations.length > 0) {
+          send("recommendations", result.recommendations);
         }
 
         // Stream assistant reply word chunks for smooth live streaming UX
@@ -100,6 +116,7 @@ export async function POST(request: Request) {
           active_order_id: result.active_order_id ?? null,
           weather_condition: result.weather_condition,
           trace_count: result.traces.length,
+          recommendation_count: result.recommendations?.length ?? 0,
           planner_mode: result.planner_mode,
           estimated_cost_usd: result.estimated_cost_usd,
         });

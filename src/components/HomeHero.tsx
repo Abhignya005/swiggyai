@@ -46,6 +46,7 @@ export function HomeHero({
   onExplore,
   onOpenStudio,
   onOpenLocation,
+  onOpenDemo,
   onVoiceClick,
   listening,
   onSelectCategory,
@@ -61,6 +62,7 @@ export function HomeHero({
   onExplore: (preset?: { query?: string; diet?: string }) => void;
   onOpenStudio: () => void;
   onOpenLocation: () => void;
+  onOpenDemo: (tab?: "demos" | "security" | "evidence") => void;
   onVoiceClick: () => void;
   listening: boolean;
   onSelectCategory: (cat: FoodCategoryMeta) => void;
@@ -143,6 +145,37 @@ export function HomeHero({
           <span className="text-[10px] font-semibold rounded-full glass-pill px-2.5 py-1 text-emerald-600 dark:text-emerald-400">
             ● {restaurantCount} live
           </span>
+        </div>
+
+        {/* Concise Hero Positioning & Experience Genie CTA */}
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pt-2 pb-1">
+          <div className="space-y-1">
+            <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-stone-900 dark:text-[#FAF6F1]">
+              Your cravings. Your budget.{" "}
+              <span className="text-brand-gradient">Your Genie.</span>
+            </h1>
+            <p className="text-xs sm:text-sm text-stone-600 dark:text-[#A8A09A] max-w-2xl">
+              Discover, compare and order meals through intelligent conversation — with your preferences and safety rules built in.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => onOpenDemo("demos")}
+              className="btn-gradient inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              Experience Genie
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenDemo("security")}
+              className="glass-pill inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold text-stone-700 dark:text-stone-200 hover:border-[#FF5E2B]/50 transition"
+            >
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
+              Security Lab
+            </button>
+          </div>
         </div>
 
         {/* Swiggy / Zomato Inspired Unified Search & Ask Genie Pill */}

@@ -36,6 +36,8 @@ import {
   type WeatherCondition,
 } from "@/lib/types";
 import { CartDrawer } from "./CartDrawer";
+import { CompetitionDemoModal } from "./CompetitionDemoModal";
+import { GenieRecommendationCards } from "./GenieRecommendationCards";
 import { HomeHero } from "./HomeHero";
 import { MarkdownText } from "./MarkdownText";
 import { McpConsole } from "./McpConsole";
@@ -48,14 +50,29 @@ import { EmptyState, ThemeToggle } from "./ui/Glass";
 import { OrderTrackerCard } from "./OrderTrackerCard";
 import { RestaurantExplorer } from "./RestaurantExplorer";
 
+import type {
+  DecisionMode,
+  SmartRecommendationCard,
+} from "@/lib/chat/recommendations";
+
 interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
   streaming?: boolean;
   traces?: ToolTraceEvent[];
+  recommendations?: SmartRecommendationCard[];
   orderId?: string;
 }
+
+const DECISION_MODES: Array<{ id: DecisionMode; label: string }> = [
+  { id: "balanced", label: "Balanced" },
+  { id: "lowest_price", label: "Lowest Total" },
+  { id: "fastest", label: "Fastest ETA" },
+  { id: "highest_rated", label: "Top Rated" },
+  { id: "variety", label: "Variety" },
+  { id: "preference_match", label: "My Match" },
+];
 
 const TOOL_LABELS: Record<string, string> = {
   search_restaurants: "Searched restaurants",
@@ -134,6 +151,10 @@ export function GenieWorkspace() {
   const [authPassword, setAuthPassword] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
   const [visionOpen, setVisionOpen] = useState(false);
+  const [demoModalOpen, setDemoModalOpen] = useState(false);
+  const [demoModalTab, setDemoModalTab] = useState<"demos" | "security" | "evidence">("demos");
+  const [decisionMode, setDecisionMode] = useState<DecisionMode>("balanced");
+  const [chatStage, setChatStage] = useState<string>("");
   const [listening, setListening] = useState(false);
   const [ttsEnabled, setTtsEnabled] = useState(false);
   const [expandedTraceIds, setExpandedTraceIds] = useState<Record<string, boolean>>({});
@@ -374,6 +395,7 @@ export function GenieWorkspace() {
         body: JSON.stringify({
           message: content,
           active_order_id: activeOrderId,
+          decision_mode: decisionMode,
         }),
       });
 
@@ -431,12 +453,28 @@ export function GenieWorkspace() {
           const evtName = eventMatch[1].trim();
           const payload = JSON.parse(dataMatch[1]);
 
-          if (evtName === "trace") {
+          if (evtName === "status") {
+            setChatStage(String(payload.message || "Understanding your request..."));
+          } else if (evtName === "trace") {
             const traceEvt = payload as ToolTraceEvent;
+            setChatStage(
+              traceEvt.tool === "search_restaurants"
+                ? "Finding suitable meals..."
+                : traceEvt.tool === "get_menu"
+                  ? "Checking your preferences & menu safety..."
+                  : traceEvt.tool === "view_cart"
+                    ? "Reviewing your cart..."
+                    : "Comparing available options..."
+            );
             setMessages((prev) =>
               prev.map((m) =>
                 m.id === asstId ? { ...m, traces: [...(m.traces || []), traceEvt] } : m
               )
+            );
+          } else if (evtName === "recommendations") {
+            const cards = (payload || []) as SmartRecommendationCard[];
+            setMessages((prev) =>
+              prev.map((m) => (m.id === asstId ? { ...m, recommendations: cards } : m))
             );
           } else if (evtName === "token") {
             const delta = String(payload.delta || "");
@@ -488,7 +526,32 @@ export function GenieWorkspace() {
       }
     } finally {
       setSending(false);
+      setChatStage("");
     }
+  }
+
+  async function runDemoSequence(prompts: string[]) {
+    setTab("chat");
+    for (const p of prompts) {
+      await sendMessage(p);
+      await new Promise((r) => setTimeout(r, 350));
+    }
+  }
+
+  async function handleAddRecommendation(card: SmartRecommendationCard) {
+    if (!token) return;
+    const res = await fetch("/api/cart", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ dish_id: card.dish_id, quantity: 1, replace_cart: true }),
+    });
+    const json = await res.json();
+    if (!res.ok) {
+      showToast(json.message || "Blocked by your dietary/allergy settings.", "error");
+      return;
+    }
+    setCart(json.cart);
+    showToast(`Added ${card.dish_name} (₹${card.price_inr}) to cart`, "ok");
   }
 
   function triggerVoiceInput() {
@@ -724,6 +787,10 @@ export function GenieWorkspace() {
             }}
             onOpenStudio={() => setTab("intelligence")}
             onOpenLocation={() => setProfileOpen(true)}
+            onOpenDemo={(t = "demos") => {
+              setDemoModalTab(t);
+              setDemoModalOpen(true);
+            }}
             onVoiceClick={triggerVoiceInput}
             listening={listening}
             onSelectCategory={(cat) => {
@@ -764,6 +831,16 @@ export function GenieWorkspace() {
                 <button
                   type="button"
                   onClick={() => {
+                    setDemoModalTab("demos");
+                    setDemoModalOpen(true);
+                  }}
+                  className="rounded-full glass-pill px-3 py-1.5 text-[11px] font-semibold text-[#FF5E2B] dark:text-[#FFB84D] hover:border-[#FF5E2B]/50 transition"
+                >
+                  Demos
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
                     setMessages([
                       {
                         id: `welcome_${Date.now()}`,
@@ -777,6 +854,26 @@ export function GenieWorkspace() {
                 >
                   New chat
                 </button>
+              </div>
+              {/* Smart Decision Mode Selector */}
+              <div className="px-4 py-2 border-b border-stone-200/50 dark:border-white/10 flex items-center gap-1.5 overflow-x-auto no-scrollbar bg-white/25 dark:bg-white/[0.015]">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400 shrink-0 pr-1">
+                  Rank by
+                </span>
+                {DECISION_MODES.map((dm) => (
+                  <button
+                    key={dm.id}
+                    type="button"
+                    onClick={() => setDecisionMode(dm.id)}
+                    className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold transition ${
+                      decisionMode === dm.id
+                        ? "btn-gradient text-white"
+                        : "glass-pill text-stone-600 dark:text-stone-300 hover:border-[#FF5E2B]/50"
+                    }`}
+                  >
+                    {dm.label}
+                  </button>
+                ))}
               </div>
               {/* Messages */}
               <div className="flex-1 overflow-y-auto p-5 space-y-4">
@@ -801,7 +898,18 @@ export function GenieWorkspace() {
                         <p>{m.content}</p>
                       ) : (
                         <>
-                          <MarkdownText content={m.content || (m.streaming ? "Finding the best options..." : "")} />
+                          <MarkdownText content={m.content || (m.streaming ? chatStage || "Finding the best options..." : "")} />
+
+                          {!m.streaming && m.recommendations && m.recommendations.length > 0 && (
+                            <GenieRecommendationCards
+                              cards={m.recommendations}
+                              onAddToCart={handleAddRecommendation}
+                              onViewRestaurant={(name) => {
+                                setExplorePreset({ query: name });
+                                setTab("explore");
+                              }}
+                            />
+                          )}
 
                           {/* Compact readable activity steps + read-aloud button */}
                           {!m.streaming && (m.traces?.length || m.content) && (
@@ -1231,6 +1339,32 @@ export function GenieWorkspace() {
         onClose={() => setVisionOpen(false)}
         token={token}
         onToast={showToast}
+      />
+
+      {/* Competition Demo Mode, GenieGuard Security Lab & Project Evidence */}
+      <CompetitionDemoModal
+        open={demoModalOpen}
+        initialTab={demoModalTab}
+        onClose={() => setDemoModalOpen(false)}
+        onRunPrompt={(prompt) => {
+          setTab("chat");
+          void sendMessage(prompt);
+        }}
+        onRunSequence={(prompts) => void runDemoSequence(prompts)}
+        onOpenVision={() => setVisionOpen(true)}
+        onOpenCart={() => setCartOpen(true)}
+        onResetSession={async () => {
+          await mintFreshEvalToken();
+          setMessages([
+            {
+              id: `welcome_${Date.now()}`,
+              role: "assistant",
+              content:
+                "Fresh isolated demo session ready! Try any scenario, ask naturally, or switch preferences anytime.",
+            },
+          ]);
+          showToast("Demo session reset cleanly.", "ok");
+        }}
       />
 
       {/* Food Preferences Modal */}

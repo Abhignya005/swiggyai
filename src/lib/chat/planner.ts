@@ -10,6 +10,12 @@ import {
 } from "../commerce/kernel";
 import { invokeMcpTool } from "../mcp/tools";
 import { runOptionalLlmTurn } from "./llm-planner";
+import { executeQuantityIntent, parseQuantityIntent } from "./quantity";
+import {
+  buildSmartRecommendationCards,
+  type DecisionMode,
+  type SmartRecommendationCard,
+} from "./recommendations";
 import type {
   ToolTraceEvent,
   UserProfile,
@@ -24,6 +30,7 @@ export interface ChatTurnResult {
   weather_condition: WeatherCondition;
   planner_mode: "deterministic" | "llm-openai" | "llm-gemini";
   estimated_cost_usd: number;
+  recommendations?: SmartRecommendationCard[];
 }
 
 const CITY_PATTERNS = [
@@ -177,7 +184,11 @@ async function runTracedTool(
 export async function runGenieChatTurn(
   user: UserProfile,
   message: string,
-  context?: { selected_restaurant_id?: string | null; active_order_id?: string | null }
+  context?: {
+    selected_restaurant_id?: string | null;
+    active_order_id?: string | null;
+    decision_mode?: DecisionMode;
+  }
 ): Promise<ChatTurnResult> {
   const weather = await getWeatherCondition();
   const isSecurityDemoTrigger =
@@ -185,24 +196,65 @@ export async function runGenieChatTurn(
       message
     );
 
+  // ALWAYS handle explicit cart quantity mutations deterministically BEFORE the LLM
+  // so phrases like "make it two" (SET=2) can never invoke add_to_cart(quantity: 2) (+2).
+  const qtyIntent = parseQuantityIntent(message);
+  if (qtyIntent) {
+    const start = Date.now();
+    const qtyRes = await executeQuantityIntent(user, qtyIntent);
+    const traces: ToolTraceEvent[] = [
+      {
+        id: `tr_${crypto.randomUUID().slice(0, 8)}`,
+        tool: qtyRes.op === "REMOVE" ? "update_cart_item" : `cart_qty_${qtyRes.op?.toLowerCase() || "set"}`,
+        args: { op: qtyIntent.op, value: qtyIntent.value, target_hint: qtyIntent.targetHint },
+        ok: true,
+        verdict: qtyRes.ambiguous ? "CLARIFICATION" : qtyRes.emptyCart ? "EMPTY_CART" : "QUANTITY_UPDATED",
+        latency_ms: Date.now() - start,
+        summary: qtyRes.ambiguous
+          ? "Asked 1 clarifying question for ambiguous cart reference."
+          : qtyRes.emptyCart
+            ? "Cart is empty."
+            : `${qtyIntent.op} applied (${qtyRes.previousQty}× → ${qtyRes.nextQty}×).`,
+        guardrail_flags:
+          (qtyRes.invalidated_leases ?? 0) > 0 ? ["STALE_LEASE_INVALIDATED"] : [],
+        timestamp: new Date().toISOString(),
+      },
+    ];
+    return {
+      reply: qtyRes.reply,
+      traces,
+      suggested_actions: qtyRes.suggested_actions,
+      active_order_id: context?.active_order_id ?? null,
+      weather_condition: weather,
+      planner_mode: "deterministic",
+      estimated_cost_usd: 0,
+      recommendations: [],
+    };
+  }
+
   // Use optional tool-calling LLM (OpenAI / OpenRouter / Gemini) when configured
   // and not running a deterministic red-team trigger; falls back cleanly on null/failure.
   if (!isSecurityDemoTrigger) {
     try {
       const llmOutcome = await runOptionalLlmTurn(user, message, context);
       if (llmOutcome) {
+        const recommendations = await buildSmartRecommendationCards(user, message, {
+          decisionMode: context?.decision_mode,
+          limit: 4,
+        }).catch(() => []);
         return {
           reply: llmOutcome.reply,
           traces: llmOutcome.traces,
           suggested_actions: [
-            "Preview my order",
+            "Show my bill",
             "Track my order",
-            "Show safe Jain dishes",
+            "Find vegetarian food under ₹350",
           ],
           active_order_id: llmOutcome.active_order_id ?? context?.active_order_id ?? null,
           weather_condition: weather,
           planner_mode: llmOutcome.planner_mode,
           estimated_cost_usd: llmOutcome.estimated_cost_usd,
+          recommendations,
         };
       }
     } catch {
@@ -211,10 +263,17 @@ export async function runGenieChatTurn(
   }
 
   const det = await runDeterministicGenieTurn(user, message, context);
+  const recommendations = isSecurityDemoTrigger
+    ? []
+    : await buildSmartRecommendationCards(user, message, {
+        decisionMode: context?.decision_mode,
+        limit: 4,
+      }).catch(() => []);
   return {
     ...det,
     planner_mode: "deterministic",
     estimated_cost_usd: 0,
+    recommendations,
   };
 }
 

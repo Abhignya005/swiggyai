@@ -5,6 +5,7 @@ import {
   ArrowRight,
   Clock,
   Flame,
+  Gift,
   Leaf,
   MapPin,
   Mic,
@@ -47,6 +48,7 @@ export function HomeHero({
   onOpenStudio,
   onOpenLocation,
   onOpenDemo,
+  onOpenGames,
   onVoiceClick,
   listening,
   onSelectCategory,
@@ -63,6 +65,7 @@ export function HomeHero({
   onOpenStudio: () => void;
   onOpenLocation: () => void;
   onOpenDemo: (tab?: "demos" | "security" | "evidence") => void;
+  onOpenGames?: () => void;
   onVoiceClick: () => void;
   listening: boolean;
   onSelectCategory: (cat: FoodCategoryMeta) => void;
@@ -167,6 +170,16 @@ export function HomeHero({
               <Sparkles className="w-3.5 h-3.5" />
               Experience Genie
             </button>
+            {onOpenGames && (
+              <button
+                type="button"
+                onClick={onOpenGames}
+                className="glass-pill inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold text-[#C2410C] dark:text-[#FFB347] hover:border-[#FF5E2B]/50 transition"
+              >
+                <Gift className="w-3.5 h-3.5" />
+                Play &amp; Save
+              </button>
+            )}
             <button
               type="button"
               onClick={() => onOpenDemo("security")}

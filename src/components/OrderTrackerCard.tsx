@@ -64,6 +64,35 @@ export function OrderTrackerCard({
     setErrorMsg(null);
     setStreamStatus("connecting");
     const abort = new AbortController();
+    let pollTimer: ReturnType<typeof setInterval> | null = null;
+    let isTerminal = false;
+
+    const startPollingFallback = () => {
+      if (pollTimer || isTerminal || abort.signal.aborted) return;
+      const fetchOnce = async () => {
+        try {
+          const r = await fetch(`/api/orders/${encodeURIComponent(orderId)}`, {
+            headers: { Authorization: `Bearer ${token}` },
+            signal: abort.signal,
+          });
+          if (!r.ok) return;
+          const j = (await r.json()) as { order?: OrderRecord };
+          if (j.order) {
+            setOrder(j.order);
+            const done = j.order.status === "DELIVERED" || j.order.status === "CANCELLED";
+            setStreamStatus(done ? "done" : "live");
+            if (done) {
+              isTerminal = true;
+              if (pollTimer) clearInterval(pollTimer);
+            }
+          }
+        } catch {
+          // ignore abort
+        }
+      };
+      void fetchOnce();
+      pollTimer = setInterval(() => void fetchOnce(), 3000);
+    };
 
     async function connectStream() {
       try {
@@ -73,8 +102,7 @@ export function OrderTrackerCard({
         });
         if (!res.ok || !res.body) {
           if (!abort.signal.aborted) {
-            setStreamStatus("error");
-            setErrorMsg("Unable to load live order updates right now.");
+            startPollingFallback();
           }
           return;
         }
@@ -95,19 +123,28 @@ export function OrderTrackerCard({
             if (evtName === "order") {
               const data = JSON.parse(dataMatch[1]) as OrderRecord;
               setOrder(data);
-              setStreamStatus(data.status === "DELIVERED" || data.status === "CANCELLED" ? "done" : "live");
+              const doneState = data.status === "DELIVERED" || data.status === "CANCELLED";
+              isTerminal = doneState;
+              setStreamStatus(doneState ? "done" : "live");
             } else if (evtName === "done") {
+              isTerminal = true;
               setStreamStatus("done");
             }
           }
         }
+        if (!isTerminal && !abort.signal.aborted) {
+          startPollingFallback();
+        }
       } catch {
-        if (!abort.signal.aborted) setStreamStatus((p) => (p === "done" ? "done" : "error"));
+        if (!abort.signal.aborted && !isTerminal) startPollingFallback();
       }
     }
 
     void connectStream();
-    return () => abort.abort();
+    return () => {
+      abort.abort();
+      if (pollTimer) clearInterval(pollTimer);
+    };
   }, [orderId, token]);
 
   async function submitCancellation() {
@@ -228,6 +265,11 @@ export function OrderTrackerCard({
           {order.weather_buffer_mins > 0 && (
             <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-500/30 px-3 py-1 text-sky-800 dark:text-sky-200">
               <CloudRain className="w-3 h-3" /> Rain delay +{order.weather_buffer_mins}m
+            </span>
+          )}
+          {order.coupon_code && (order.discount_inr ?? 0) > 0 && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-500/30 px-3 py-1 font-semibold text-emerald-700 dark:text-emerald-300">
+              Coupon {order.coupon_code}: −₹{order.discount_inr}
             </span>
           )}
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/80 dark:bg-white/10 border border-stone-200/70 dark:border-white/15 px-3 py-1 font-semibold text-stone-800 dark:text-stone-100">

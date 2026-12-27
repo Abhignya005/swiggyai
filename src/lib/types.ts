@@ -210,6 +210,10 @@ export interface PricingBreakdown {
   subtotal_inr: number;
   delivery_fee_inr: number;
   taxes_inr: number;
+  discount_inr?: number;
+  coupon_code?: string | null;
+  coupon_title?: string | null;
+  coupon_error?: string | null;
   total_inr: number;
   requires_high_value_confirm: boolean;
   high_value_threshold_inr: number;
@@ -299,6 +303,9 @@ export interface OrderRecord {
   subtotal_inr: number;
   delivery_fee_inr: number;
   taxes_inr: number;
+  discount_inr?: number;
+  coupon_code?: string | null;
+  delivery_address?: string | null;
   total_inr: number;
   requires_high_value_confirm: boolean;
   high_value_confirmed: boolean;

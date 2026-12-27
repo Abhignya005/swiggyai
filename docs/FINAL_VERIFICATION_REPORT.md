@@ -60,7 +60,7 @@
 | Public repository | **PASS** | `private=False` via GitHub API |
 | Eligible creation date (after 21 Dec 2026, 12 AM IST) | **PASS** | `created_at=2026-12-22T07:07:40Z` (22 Dec 2026, 12:37 PM IST) |
 | No exposed secrets in current files or Git history | **PASS** | Full `git log --all` + tree scan clean (`eval-v2-suite.ts` hits are fake redaction test strings); note `gitleaks`/`trufflehog` not installed |
-| Working production deployment (public HTTPS URL) | **FAIL** | Not deployed yet (`.vercel/` absent, GitHub `homepage` empty, Vercel CLI not installed) |
+| Working production deployment (public HTTPS URL) | **PASS** | Live at `https://swiggyai.vercel.app` (`dpl_EZ3h2SyhXyvEdcfem8cZ2gfcHqB1`, `sin1` Singapore, SSO OFF, 13 env vars configured, `7/7` live checks PASS in 12s) |
 | Incognito browser verification on production URL | **UNVERIFIED** | Blocked until Vercel production URL is live |
 | Availability plan until 31 January 2027 | **UNVERIFIED** | Depends on active Vercel Hobby/Pro + Neon Free-tier limits + optional Gemini quota fallback |
 | Root `README.md` | **PASS** | Updated with overview, honest feature status, setup, env vars, MCP, testing, AI Usage Log, limits |

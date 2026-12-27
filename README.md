@@ -25,8 +25,9 @@ AI food-ordering assistants fail dangerously when system prompts alone guard foo
 
 ## Live Demo
 
-- **Local Verified Production Server:** `http://localhost:3000` (Next.js 15.5.31 production build connected to Neon PostgreSQL 18.7 Singapore)
-- **Public Hosted Deployment URL:** **NOT YET DEPLOYED / UNVERIFIED** — Vercel CLI is not linked in this workspace (`.vercel/` absent, GitHub `homepage` empty). See [`docs/FINAL_VERIFICATION_REPORT.md`](docs/FINAL_VERIFICATION_REPORT.md) for exact Vercel deployment & incognito verification steps required before the **27 December 2026, 11:59 PM IST** deadline.
+- **Live Production URL:** **https://swiggyai.vercel.app** *(Vercel `sin1` Singapore · Neon PostgreSQL 18.7 Singapore · Deployment Protection OFF for incognito judging)*
+- **Remote MCP Endpoint:** `https://swiggyai.vercel.app/mcp` *(Streamable HTTP, Bearer auth via `POST https://swiggyai.vercel.app/api/eval/token`)*
+- **Verified Live Checks (`2026-12-27`, `7/7 PASS` in `12s`):** Public `GET /` (`200`, no login wall), `GET /api/health` (`db=postgres`, `120` restaurants, `3,000` dishes), `GET /api/evidence` (`mcp_total=57`, `gemini=true`), `POST /api/eval/token` (`201`), `POST /mcp` (`initialize` + `tools/list` + `tools/call`), `GET /api/games/challenge?type=math`, and `POST /api/demo/security-lab` (`8/8 PASS`).
 
 ---
 
@@ -53,7 +54,8 @@ AI food-ordering assistants fail dangerously when system prompts alone guard foo
 | Order Lifecycle Simulator (`PLACED` → `DELIVERED`) | **Simulated** | Persisted `next_transition_at` (15s default stage timer) + `/api/cron/advance-orders` |
 | GenieReverse, GenieNegotiator & GenieDispute | **Simulated** | Seeded catalog offers, 3-round simulated merchant agent, in-memory dispute store |
 | Hybrid RAG Embeddings & ETA Predictor | **Simulated / Experimental** | Default `twiggy-hash-ngram-v1` fallback; synthetic ETA training data |
-| Public Cloud Deployment (Vercel) & External MCP Clients | **Unverified** | Local `POST /mcp` verified (`initialize`, `tools/list`, `tools/call`); Cursor/Claude Desktop & live Vercel URL not yet verified |
+| Public Cloud Deployment (Vercel) | **Verified working** | Live at `https://swiggyai.vercel.app` (`sin1` Singapore, `7/7` API/MCP/security checks PASS, SSO OFF) |
+| External MCP GUI Clients (`Claude Desktop`, `Cursor`, `MCP Inspector`) | **Unverified** | Protocol-level HTTP tests verified live on `https://swiggyai.vercel.app/mcp`; GUI clients not manually tested |
 | Standalone V6 UIs (`Autopilot`, `RescuePlate`, `Family`, `Community`) | **Planned** | Roadmap extensions; underlying V3–V5 foundations exist in repo |
 
 ---
@@ -226,7 +228,8 @@ Full guide: [`docs/MCP_CONNECTION_GUIDE.md`](docs/MCP_CONNECTION_GUIDE.md).
 - Online payments (`UPI` QR/ID, `CARD`, `razorpay_test`) run in **sandbox mode** (`PAID_SANDBOX`); no real money moves.
 - `RAG_EMBEDDING_PROVIDER` defaults to local hash-ngram fallback (`twiggy-hash-ngram-v1`) when neural embeddings are disabled.
 - `GenieDecisionReceipt` and `GenieDispute` store data in bounded per-instance memory maps (reset on server restart/cold start).
-- External MCP clients (`Claude Desktop`, `Cursor`, `MCP Inspector`) and public **Vercel deployment + incognito check** remain **unverified** until deployed.
+- External MCP GUI clients (`Claude Desktop`, `Cursor`, `MCP Inspector`) have not been manually tested against `https://swiggyai.vercel.app/mcp` (protocol-level HTTP tests passed).
+- `GET /api/evidence` reports `api_routes: 0` on Vercel serverless because `src/app/api` source files are not shipped at runtime (`78` routes verified during `npm run build`).
 
 ---
 

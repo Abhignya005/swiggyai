@@ -421,6 +421,41 @@ export function HomeHero({
         </section>
       )}
 
+      {/* "More than food delivery." — V6 Cognitive Commerce Shortcuts */}
+      <section className="space-y-2.5">
+        <div className="flex items-center justify-between">
+          <h2 className="font-display text-base sm:text-lg font-extrabold tracking-tight text-stone-900 dark:text-[#FAF6F1]">
+            More than food delivery.
+          </h2>
+          <span className="text-[10px] font-bold uppercase tracking-wider text-[#FF5E2B] dark:text-[#FFB84D]">
+            Genie 6.0
+          </span>
+        </div>
+        <div className="flex gap-2.5 overflow-x-auto no-scrollbar snap-x pb-1">
+          {[
+            { label: "Intelligent Dinner Challenge", sub: "Compile · Negotiate · Verify", action: () => onOpenStudio() },
+            { label: "Let Restaurants Compete", sub: "Reverse offers (simulated)", action: () => onOpenStudio() },
+            { label: "Compare True Prices", sub: "Subtotal + delivery + GST", action: () => onOpenStudio() },
+            { label: "Discover Food DNA", sub: "Similar, milder, cheaper", action: () => onOpenStudio() },
+            { label: "GenieGuard Security Lab", sub: "Run 8 live safety checks", action: () => onOpenDemo("security") },
+          ].map((card) => (
+            <button
+              key={card.label}
+              type="button"
+              onClick={card.action}
+              className="snap-start shrink-0 glass-panel glass-card-hover px-4 py-3 text-left min-w-[195px] group"
+            >
+              <div className="text-xs font-bold text-stone-900 dark:text-[#FAF6F1] group-hover:text-[#FF5E2B] transition">
+                {card.label}
+              </div>
+              <div className="text-[10px] text-stone-500 dark:text-[#A8A09A] mt-0.5">
+                {card.sub}
+              </div>
+            </button>
+          ))}
+        </div>
+      </section>
+
       {/* Main Swiggy / Zomato Vertical Restaurant Feed */}
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-2">

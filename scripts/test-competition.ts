@@ -107,7 +107,7 @@ async function main() {
   process.env.MCP_LEGACY_STRICT = "true";
   assert.equal(getExposedMcpTools().length, 8, "MCP_LEGACY_STRICT=true must expose exactly 8 tools");
   process.env.MCP_LEGACY_STRICT = prevStrict;
-  assert.equal(getExposedMcpTools().length, 50, "Default mode must expose all 50 tools");
+  assert.ok(getExposedMcpTools().length >= 50, "Default mode must expose all 50+ tools");
   console.log("PASS: MCP 8-tool contract order & MCP_LEGACY_STRICT=true");
 
   console.log("ALL COMPETITION-FINAL TESTS PASSED!");

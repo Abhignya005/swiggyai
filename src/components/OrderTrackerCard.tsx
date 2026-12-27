@@ -54,6 +54,10 @@ export function OrderTrackerCard({
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const [selectedReason, setSelectedReason] = useState("");
   const [customReason, setCustomReason] = useState("");
+  const [disputeOpen, setDisputeOpen] = useState(false);
+  const [disputeCategory, setDisputeCategory] = useState("DELAYED_ORDER");
+  const [disputeDesc, setDisputeDesc] = useState("");
+  const [disputeResult, setDisputeResult] = useState<{ dispute_id: string; status: string; proposed_resolution: string } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -338,8 +342,17 @@ export function OrderTrackerCard({
 
         {order.events && order.events.length > 0 && (
           <div className="rounded-2xl bg-stone-50 dark:bg-white/[0.04] border border-stone-200/80 dark:border-white/10 p-3.5">
-            <div className="text-[11px] font-semibold text-stone-600 dark:text-[#FFB347] mb-2">
-              Order Updates
+            <div className="flex items-center justify-between mb-2">
+              <div className="text-[11px] font-semibold text-stone-600 dark:text-[#FFB347]">
+                Order Updates
+              </div>
+              <button
+                type="button"
+                onClick={() => setDisputeOpen((v) => !v)}
+                className="text-[11px] font-semibold text-[#FF5E2B] dark:text-[#FFB84D] hover:underline"
+              >
+                {disputeOpen ? "Close Help" : "Get Help / Report Issue"}
+              </button>
             </div>
             <div className="space-y-1.5 max-h-36 overflow-y-auto">
               {order.events.map((ev) => (
@@ -352,6 +365,65 @@ export function OrderTrackerCard({
               ))}
             </div>
           </div>
+        )}
+
+        {/* GenieDispute — Post-Order Issue Resolution */}
+        {disputeOpen && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (disputeDesc.trim().length < 5) return;
+              const res = await fetch(`/api/orders/${encodeURIComponent(order.id)}/disputes`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+                body: JSON.stringify({ category: disputeCategory, description: disputeDesc.trim() }),
+              });
+              const json = await res.json();
+              if (res.ok) {
+                setDisputeResult(json.dispute);
+                setDisputeDesc("");
+              } else {
+                setErrorMsg(json.message || "Could not submit issue report.");
+              }
+            }}
+            className="rounded-2xl border border-amber-300/60 dark:border-amber-500/30 bg-amber-50/75 dark:bg-amber-950/30 p-3.5 space-y-2.5 text-xs"
+          >
+            <div className="font-bold text-stone-900 dark:text-white">
+              Report an Issue (GenieDispute · Simulated Support)
+            </div>
+            <select
+              value={disputeCategory}
+              onChange={(e) => setDisputeCategory(e.target.value)}
+              className="w-full rounded-xl border border-stone-200 dark:border-white/15 bg-white dark:bg-[#141114] px-3 py-2 text-xs"
+            >
+              <option value="MISSING_ITEM">Missing item</option>
+              <option value="WRONG_ITEM">Wrong item</option>
+              <option value="DAMAGED_PACKAGING">Damaged packaging</option>
+              <option value="DELAYED_ORDER">Delayed order</option>
+              <option value="CHARGE_ISSUE">Charge discrepancy</option>
+              <option value="QUALITY_ISSUE">Quality issue</option>
+            </select>
+            <input
+              value={disputeDesc}
+              onChange={(e) => setDisputeDesc(e.target.value)}
+              placeholder="Briefly describe what happened..."
+              required
+              minLength={5}
+              className="w-full rounded-xl border border-stone-200 dark:border-white/15 bg-white dark:bg-[#141114] px-3 py-2 text-xs"
+            />
+            <button
+              type="submit"
+              className="btn-gradient rounded-full px-4 py-1.5 text-xs font-bold"
+            >
+              Submit Issue Report
+            </button>
+            {disputeResult && (
+              <div className="rounded-xl bg-emerald-500/15 text-emerald-800 dark:text-emerald-200 p-2.5 text-[11px]">
+                <strong>{disputeResult.dispute_id} ({disputeResult.status}):</strong>{" "}
+                {disputeResult.proposed_resolution}
+              </div>
+            )}
+          </form>
         )}
       </div>
     </div>

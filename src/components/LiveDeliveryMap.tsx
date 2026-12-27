@@ -269,36 +269,43 @@ export function LiveDeliveryMap({
         </div>
       </div>
 
-      {/* Rider & Status Strip */}
-      <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-2 bg-white/80 dark:bg-[#19161D] border-t border-stone-200/70 dark:border-white/10">
-        {tracking.rider ? (
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#FF6B35] to-[#FF9F1C] text-white text-[11px] font-bold flex items-center justify-center shadow">
-              {initials}
-            </div>
-            <div>
-              <div className="flex items-center gap-1.5 text-xs font-bold text-stone-900 dark:text-[#FFF8F0]">
-                <span>{tracking.rider.name}</span>
-                <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
-                  <Star className="w-2.5 h-2.5 fill-current" />
-                  {tracking.rider.rating}
-                </span>
+      {/* Rider & Delivery Address Strip */}
+      <div className="px-4 py-3 space-y-2 bg-white/80 dark:bg-[#19161D] border-t border-stone-200/70 dark:border-white/10">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {tracking.rider ? (
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#FF6B35] to-[#FF9F1C] text-white text-[11px] font-bold flex items-center justify-center shadow">
+                {initials}
               </div>
-              <div className="text-[10px] text-stone-500 dark:text-[#C4B5A8]">
-                {tracking.status_label} · {tracking.rider.vehicle}
+              <div>
+                <div className="flex items-center gap-1.5 text-xs font-bold text-stone-900 dark:text-[#FFF8F0]">
+                  <span>{tracking.rider.name}</span>
+                  <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                    <Star className="w-2.5 h-2.5 fill-current" />
+                    {tracking.rider.rating}
+                  </span>
+                </div>
+                <div className="text-[10px] text-stone-500 dark:text-[#C4B5A8]">
+                  {tracking.status_label} · {tracking.rider.vehicle}
+                </div>
               </div>
             </div>
-          </div>
-        ) : (
-          <div className="text-xs text-stone-600 dark:text-[#C4B5A8]">{tracking.status_label}</div>
-        )}
+          ) : (
+            <div className="text-xs text-stone-600 dark:text-[#C4B5A8]">{tracking.status_label}</div>
+          )}
 
-        {tracking.rider && status !== "DELIVERED" && status !== "CANCELLED" && (
-          <span className="inline-flex items-center gap-1 rounded-lg border border-stone-200 dark:border-white/15 px-2.5 py-1 text-[10px] font-semibold text-stone-600 dark:text-stone-300">
-            <Phone className="w-3 h-3 text-[#FF6B35]" />
-            {tracking.rider.phone_masked}
-          </span>
-        )}
+          {tracking.rider && status !== "DELIVERED" && status !== "CANCELLED" && (
+            <span className="inline-flex items-center gap-1 rounded-lg border border-stone-200 dark:border-white/15 px-2.5 py-1 text-[10px] font-semibold text-stone-600 dark:text-stone-300">
+              <Phone className="w-3 h-3 text-[#FF6B35]" />
+              {tracking.rider.phone_masked}
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-1.5 text-[11px] text-stone-600 dark:text-[#C4B5A8] pt-1.5 border-t border-stone-200/60 dark:border-white/10">
+          <Home className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+          <span className="font-semibold text-stone-700 dark:text-stone-200 shrink-0">Delivering to:</span>
+          <span className="truncate">{tracking.delivery_label}</span>
+        </div>
       </div>
     </div>
   );

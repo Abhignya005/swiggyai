@@ -205,6 +205,10 @@ export async function ensureSchema(db?: DbClient): Promise<void> {
   await addColumnIfMissing("orders", "payment_method", "TEXT NOT NULL DEFAULT 'COD'", "TEXT NOT NULL DEFAULT 'COD'");
   await addColumnIfMissing("orders", "payment_status", "TEXT NOT NULL DEFAULT 'PAY_ON_DELIVERY'", "TEXT NOT NULL DEFAULT 'PAY_ON_DELIVERY'");
   await addColumnIfMissing("orders", "payment_upi_id", "TEXT", "TEXT");
+  await addColumnIfMissing("orders", "delivery_address", "TEXT", "TEXT");
+  await addColumnIfMissing("orders", "discount_inr", "INTEGER NOT NULL DEFAULT 0", "INTEGER NOT NULL DEFAULT 0");
+  await addColumnIfMissing("orders", "coupon_code", "TEXT", "TEXT");
+  await addColumnIfMissing("carts", "applied_coupon_code", "TEXT", "TEXT");
   await addColumnIfMissing("users", "role", "TEXT NOT NULL DEFAULT 'CUSTOMER'", "TEXT NOT NULL DEFAULT 'CUSTOMER'");
   await addColumnIfMissing("users", "merchant_restaurant_id", "TEXT", "TEXT");
   await addColumnIfMissing("users", "strict_allergy_mode", "INTEGER NOT NULL DEFAULT 0", "INTEGER NOT NULL DEFAULT 0");
@@ -218,6 +222,43 @@ export async function ensureSchema(db?: DbClient): Promise<void> {
     );
   } catch {
     // Index already present
+  }
+
+  // Additive tables for server-verified brain-game challenges & reasonable coupons
+  await client.exec(`
+    CREATE TABLE IF NOT EXISTS brain_game_challenges (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      game_type TEXT NOT NULL,
+      payload_json TEXT NOT NULL,
+      answer_hash TEXT NOT NULL,
+      reward_kind TEXT NOT NULL,
+      solved_at TEXT,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      expires_at TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS coupons (
+      code TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      description TEXT NOT NULL,
+      discount_type TEXT NOT NULL,
+      discount_value INTEGER NOT NULL,
+      max_discount_inr INTEGER NOT NULL,
+      min_order_inr INTEGER NOT NULL,
+      source_game TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      used_at TEXT,
+      order_id TEXT,
+      created_at TEXT NOT NULL
+    );
+  `);
+  try {
+    await client.exec(`CREATE INDEX IF NOT EXISTS idx_coupons_user_id ON coupons(user_id);`);
+    await client.exec(`CREATE INDEX IF NOT EXISTS idx_games_user_id ON brain_game_challenges(user_id);`);
+  } catch {
+    // Indexes already present
   }
 
   // Run Twiggy Genie 2.0 additive migration (001_v2_schema.sql)

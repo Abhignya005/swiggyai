@@ -19,6 +19,7 @@ import type { MealPlanRecord } from "@/lib/cognitive/lifestyle/planner";
 import type { PantryItem, RecipeRecommendation } from "@/lib/cognitive/pantry";
 import { IntelligenceHub } from "./IntelligenceHub";
 import { LifestyleStudioExtensions } from "./LifestyleStudioExtensions";
+import { V6CommerceStudio } from "./V6CommerceStudio";
 
 export function MealStudioHub({
   token,
@@ -32,8 +33,8 @@ export function MealStudioHub({
   onToast: (msg: string, tone: "ok" | "error") => void;
 }) {
   const [studioTab, setStudioTab] = useState<
-    "rag_budget_group" | "imagine" | "planner" | "pantry"
-  >("rag_budget_group");
+    "v6_challenge" | "rag_budget_group" | "imagine" | "planner" | "pantry"
+  >("v6_challenge");
 
   // GenieImagine state
   const [simBudget, setSimBudget] = useState(450);
@@ -158,6 +159,7 @@ export function MealStudioHub({
     <div className="space-y-4">
       <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto no-scrollbar rounded-full glass-capsule p-1">
         {[
+          { k: "v6_challenge", label: "Dinner Challenge 6.0", icon: Sparkles },
           { k: "rag_budget_group", label: "Search, Budget & Group", icon: Users },
           { k: "imagine", label: "What-If Planner", icon: FlaskConical },
           { k: "planner", label: "Meal Calendar", icon: Calendar },
@@ -180,6 +182,14 @@ export function MealStudioHub({
           );
         })}
       </div>
+
+      {studioTab === "v6_challenge" && (
+        <V6CommerceStudio
+          token={token}
+          onCartUpdated={onCartUpdated}
+          onToast={onToast}
+        />
+      )}
 
       {studioTab === "rag_budget_group" && (
         <IntelligenceHub

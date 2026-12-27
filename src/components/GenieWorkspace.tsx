@@ -46,6 +46,7 @@ import { MyGenieHub } from "./MyGenieHub";
 import { OpsAdminHub } from "./OpsAdminHub";
 import { VisionModal } from "./VisionModal";
 import { BrandLogo, GenieAvatar } from "./ui/BrandMark";
+import { BrainGamesModal } from "./BrainGamesModal";
 import { EmptyState, ThemeToggle } from "./ui/Glass";
 import { OrderTrackerCard } from "./OrderTrackerCard";
 import { RestaurantExplorer } from "./RestaurantExplorer";
@@ -151,6 +152,7 @@ export function GenieWorkspace() {
   const [authPassword, setAuthPassword] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
   const [visionOpen, setVisionOpen] = useState(false);
+  const [gamesOpen, setGamesOpen] = useState(false);
   const [demoModalOpen, setDemoModalOpen] = useState(false);
   const [demoModalTab, setDemoModalTab] = useState<"demos" | "security" | "evidence">("demos");
   const [decisionMode, setDecisionMode] = useState<DecisionMode>("balanced");
@@ -791,6 +793,7 @@ export function GenieWorkspace() {
               setDemoModalTab(t);
               setDemoModalOpen(true);
             }}
+            onOpenGames={() => setGamesOpen(true)}
             onVoiceClick={triggerVoiceInput}
             listening={listening}
             onSelectCategory={(cat) => {
@@ -1328,9 +1331,35 @@ export function GenieWorkspace() {
         open={cartOpen}
         onClose={() => setCartOpen(false)}
         cart={cart}
+        user={user}
         token={token}
         onCartUpdated={(c) => setCart(c)}
+        onUserUpdated={(u) => setUser(u)}
         onOrderPlaced={handleOrderPlaced}
+        onOpenGames={() => setGamesOpen(true)}
+      />
+
+      {/* Brain Games & Reasonable Coupons */}
+      <BrainGamesModal
+        open={gamesOpen}
+        onClose={() => setGamesOpen(false)}
+        token={token}
+        onToast={showToast}
+        onApplyCoupon={async (code) => {
+          const res = await fetch("/api/cart/coupon", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ code }),
+          });
+          const json = await res.json();
+          if (res.ok && json.cart) {
+            setCart(json.cart);
+            setCartOpen(true);
+            showToast(`Coupon ${code} applied to cart!`, "ok");
+          } else {
+            showToast(json.message || "Add qualifying items to your cart first to apply this coupon.", "error");
+          }
+        }}
       />
 
       {/* GenieVision Multimodal Modal */}

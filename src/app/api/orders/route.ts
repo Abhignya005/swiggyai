@@ -17,6 +17,7 @@ const placeSchema = z.object({
   idempotency_key: z.string().min(1).max(128).optional(),
   payment_method: z.enum(["UPI", "COD", "CARD"]).optional(),
   payment_upi_id: z.string().trim().max(80).optional(),
+  delivery_address: z.string().trim().max(300).optional(),
 });
 
 export async function GET(request: Request) {
@@ -42,6 +43,7 @@ export async function POST(request: Request) {
       {
         ...parsed.data,
         idempotency_key: parsed.data.idempotency_key ?? headerIdem,
+        require_delivery_address: true,
       },
       "rest"
     );

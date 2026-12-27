@@ -54,12 +54,45 @@ export function OrderTrackerCard({
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const [selectedReason, setSelectedReason] = useState("");
   const [customReason, setCustomReason] = useState("");
+  const [disputeOpen, setDisputeOpen] = useState(false);
+  const [disputeCategory, setDisputeCategory] = useState("DELAYED_ORDER");
+  const [disputeDesc, setDisputeDesc] = useState("");
+  const [disputeResult, setDisputeResult] = useState<{ dispute_id: string; status: string; proposed_resolution: string } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     setErrorMsg(null);
     setStreamStatus("connecting");
     const abort = new AbortController();
+    let pollTimer: ReturnType<typeof setInterval> | null = null;
+    let isTerminal = false;
+
+    const startPollingFallback = () => {
+      if (pollTimer || isTerminal || abort.signal.aborted) return;
+      const fetchOnce = async () => {
+        try {
+          const r = await fetch(`/api/orders/${encodeURIComponent(orderId)}`, {
+            headers: { Authorization: `Bearer ${token}` },
+            signal: abort.signal,
+          });
+          if (!r.ok) return;
+          const j = (await r.json()) as { order?: OrderRecord };
+          if (j.order) {
+            setOrder(j.order);
+            const done = j.order.status === "DELIVERED" || j.order.status === "CANCELLED";
+            setStreamStatus(done ? "done" : "live");
+            if (done) {
+              isTerminal = true;
+              if (pollTimer) clearInterval(pollTimer);
+            }
+          }
+        } catch {
+          // ignore abort
+        }
+      };
+      void fetchOnce();
+      pollTimer = setInterval(() => void fetchOnce(), 3000);
+    };
 
     async function connectStream() {
       try {
@@ -69,8 +102,7 @@ export function OrderTrackerCard({
         });
         if (!res.ok || !res.body) {
           if (!abort.signal.aborted) {
-            setStreamStatus("error");
-            setErrorMsg("Unable to load live order updates right now.");
+            startPollingFallback();
           }
           return;
         }
@@ -91,19 +123,28 @@ export function OrderTrackerCard({
             if (evtName === "order") {
               const data = JSON.parse(dataMatch[1]) as OrderRecord;
               setOrder(data);
-              setStreamStatus(data.status === "DELIVERED" || data.status === "CANCELLED" ? "done" : "live");
+              const doneState = data.status === "DELIVERED" || data.status === "CANCELLED";
+              isTerminal = doneState;
+              setStreamStatus(doneState ? "done" : "live");
             } else if (evtName === "done") {
+              isTerminal = true;
               setStreamStatus("done");
             }
           }
         }
+        if (!isTerminal && !abort.signal.aborted) {
+          startPollingFallback();
+        }
       } catch {
-        if (!abort.signal.aborted) setStreamStatus((p) => (p === "done" ? "done" : "error"));
+        if (!abort.signal.aborted && !isTerminal) startPollingFallback();
       }
     }
 
     void connectStream();
-    return () => abort.abort();
+    return () => {
+      abort.abort();
+      if (pollTimer) clearInterval(pollTimer);
+    };
   }, [orderId, token]);
 
   async function submitCancellation() {
@@ -226,6 +267,11 @@ export function OrderTrackerCard({
               <CloudRain className="w-3 h-3" /> Rain delay +{order.weather_buffer_mins}m
             </span>
           )}
+          {order.coupon_code && (order.discount_inr ?? 0) > 0 && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-500/30 px-3 py-1 font-semibold text-emerald-700 dark:text-emerald-300">
+              Coupon {order.coupon_code}: −₹{order.discount_inr}
+            </span>
+          )}
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/80 dark:bg-white/10 border border-stone-200/70 dark:border-white/15 px-3 py-1 font-semibold text-stone-800 dark:text-stone-100">
             {order.payment_method === "UPI" ? (
               <Smartphone className="w-3 h-3 text-[#FF5E2B]" />
@@ -338,8 +384,17 @@ export function OrderTrackerCard({
 
         {order.events && order.events.length > 0 && (
           <div className="rounded-2xl bg-stone-50 dark:bg-white/[0.04] border border-stone-200/80 dark:border-white/10 p-3.5">
-            <div className="text-[11px] font-semibold text-stone-600 dark:text-[#FFB347] mb-2">
-              Order Updates
+            <div className="flex items-center justify-between mb-2">
+              <div className="text-[11px] font-semibold text-stone-600 dark:text-[#FFB347]">
+                Order Updates
+              </div>
+              <button
+                type="button"
+                onClick={() => setDisputeOpen((v) => !v)}
+                className="text-[11px] font-semibold text-[#FF5E2B] dark:text-[#FFB84D] hover:underline"
+              >
+                {disputeOpen ? "Close Help" : "Get Help / Report Issue"}
+              </button>
             </div>
             <div className="space-y-1.5 max-h-36 overflow-y-auto">
               {order.events.map((ev) => (
@@ -352,6 +407,65 @@ export function OrderTrackerCard({
               ))}
             </div>
           </div>
+        )}
+
+        {/* GenieDispute — Post-Order Issue Resolution */}
+        {disputeOpen && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (disputeDesc.trim().length < 5) return;
+              const res = await fetch(`/api/orders/${encodeURIComponent(order.id)}/disputes`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+                body: JSON.stringify({ category: disputeCategory, description: disputeDesc.trim() }),
+              });
+              const json = await res.json();
+              if (res.ok) {
+                setDisputeResult(json.dispute);
+                setDisputeDesc("");
+              } else {
+                setErrorMsg(json.message || "Could not submit issue report.");
+              }
+            }}
+            className="rounded-2xl border border-amber-300/60 dark:border-amber-500/30 bg-amber-50/75 dark:bg-amber-950/30 p-3.5 space-y-2.5 text-xs"
+          >
+            <div className="font-bold text-stone-900 dark:text-white">
+              Report an Issue (GenieDispute · Simulated Support)
+            </div>
+            <select
+              value={disputeCategory}
+              onChange={(e) => setDisputeCategory(e.target.value)}
+              className="w-full rounded-xl border border-stone-200 dark:border-white/15 bg-white dark:bg-[#141114] px-3 py-2 text-xs"
+            >
+              <option value="MISSING_ITEM">Missing item</option>
+              <option value="WRONG_ITEM">Wrong item</option>
+              <option value="DAMAGED_PACKAGING">Damaged packaging</option>
+              <option value="DELAYED_ORDER">Delayed order</option>
+              <option value="CHARGE_ISSUE">Charge discrepancy</option>
+              <option value="QUALITY_ISSUE">Quality issue</option>
+            </select>
+            <input
+              value={disputeDesc}
+              onChange={(e) => setDisputeDesc(e.target.value)}
+              placeholder="Briefly describe what happened..."
+              required
+              minLength={5}
+              className="w-full rounded-xl border border-stone-200 dark:border-white/15 bg-white dark:bg-[#141114] px-3 py-2 text-xs"
+            />
+            <button
+              type="submit"
+              className="btn-gradient rounded-full px-4 py-1.5 text-xs font-bold"
+            >
+              Submit Issue Report
+            </button>
+            {disputeResult && (
+              <div className="rounded-xl bg-emerald-500/15 text-emerald-800 dark:text-emerald-200 p-2.5 text-[11px]">
+                <strong>{disputeResult.dispute_id} ({disputeResult.status}):</strong>{" "}
+                {disputeResult.proposed_resolution}
+              </div>
+            )}
+          </form>
         )}
       </div>
     </div>

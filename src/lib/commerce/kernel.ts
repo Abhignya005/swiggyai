@@ -16,6 +16,7 @@ import {
   isTerminalOrderStatus,
 } from "./state-machine";
 import { buildOrderTrackingTelemetry } from "./tracking";
+import { evaluateCouponDiscount, getCouponForUser } from "./coupons";
 import {
   ALL_WEATHER_CONDITIONS,
   ORDER_STAGE_SEQUENCE,
@@ -150,6 +151,9 @@ interface OrderRow {
   payment_method?: PaymentMethod;
   payment_status?: PaymentStatus;
   payment_upi_id?: string | null;
+  delivery_address?: string | null;
+  discount_inr?: number;
+  coupon_code?: string | null;
 }
 
 interface OrderEventRow {
@@ -408,22 +412,29 @@ export async function updateUserProfile(
   };
 }
 
-async function ensureCart(db: DbClient, userId: string): Promise<{ id: string; restaurant_id: string | null; updated_at: string }> {
-  const existing = await db.get<{ id: string; restaurant_id: string | null; updated_at: string }>(
-    `SELECT id, restaurant_id, updated_at FROM carts WHERE user_id = ?`,
+async function ensureCart(db: DbClient, userId: string): Promise<{ id: string; restaurant_id: string | null; applied_coupon_code: string | null; updated_at: string }> {
+  const existing = await db.get<{ id: string; restaurant_id: string | null; applied_coupon_code?: string | null; updated_at: string }>(
+    `SELECT id, restaurant_id, applied_coupon_code, updated_at FROM carts WHERE user_id = ?`,
     [userId]
   );
-  if (existing) return existing;
+  if (existing) {
+    return {
+      id: existing.id,
+      restaurant_id: existing.restaurant_id,
+      applied_coupon_code: existing.applied_coupon_code ?? null,
+      updated_at: existing.updated_at,
+    };
+  }
 
   const now = new Date().toISOString();
   const cartId = `cart_${userId}`;
   await db.run(
-    `INSERT INTO carts (id, user_id, restaurant_id, created_at, updated_at)
-     VALUES (?, ?, NULL, ?, ?)
+    `INSERT INTO carts (id, user_id, restaurant_id, applied_coupon_code, created_at, updated_at)
+     VALUES (?, ?, NULL, NULL, ?, ?)
      ON CONFLICT (user_id) DO NOTHING`,
     [cartId, userId, now, now]
   );
-  return { id: cartId, restaurant_id: null, updated_at: now };
+  return { id: cartId, restaurant_id: null, applied_coupon_code: null, updated_at: now };
 }
 
 async function invalidateUserLeases(
@@ -831,7 +842,7 @@ export async function updateCartItemQuantity(
       [cart.id]
     );
     if (Number(remaining?.cnt ?? 0) === 0) {
-      await tx.run(`UPDATE carts SET restaurant_id = NULL, updated_at = ? WHERE id = ?`, [
+      await tx.run(`UPDATE carts SET restaurant_id = NULL, applied_coupon_code = NULL, updated_at = ? WHERE id = ?`, [
         now,
         cart.id,
       ]);
@@ -854,13 +865,58 @@ export async function clearCart(
   await withTransaction(async (tx) => {
     const cart = await ensureCart(tx, user.id);
     await tx.run(`DELETE FROM cart_items WHERE cart_id = ?`, [cart.id]);
-    await tx.run(`UPDATE carts SET restaurant_id = NULL, updated_at = ? WHERE id = ?`, [
+    await tx.run(`UPDATE carts SET restaurant_id = NULL, applied_coupon_code = NULL, updated_at = ? WHERE id = ?`, [
       new Date().toISOString(),
       cart.id,
     ]);
     invalidated = await invalidateUserLeases(tx, user.id, "CART_CLEARED");
   });
   return { cart: await viewCart(user), invalidated_leases: invalidated };
+}
+
+export async function applyCouponToCart(user: UserProfile, rawCode: string): Promise<CartView> {
+  const code = rawCode.trim().toUpperCase();
+  if (!code) throw new CommerceError("INVALID_COUPON", "Enter a coupon code.", 400);
+  await ensureDatabaseReady();
+
+  await withTransaction(async (tx) => {
+    const cartRow = await ensureCart(tx, user.id);
+    const coupon = await getCouponForUser(tx, user.id, code);
+    if (!coupon) {
+      throw new CommerceError("COUPON_NOT_FOUND", `Coupon '${code}' was not found in your wallet.`, 404);
+    }
+    const baseCart = await viewCart(user, "rest", tx);
+    const baseDelivery = baseCart.pricing.subtotal_inr >= 499 ? 0 : 39;
+    const check = evaluateCouponDiscount(coupon, baseCart.pricing.subtotal_inr, baseDelivery);
+    if (!check.valid) {
+      throw new CommerceError(
+        "COUPON_NOT_APPLICABLE",
+        check.reason || `Coupon '${code}' cannot be applied to this cart.`,
+        400
+      );
+    }
+    await tx.run(`UPDATE carts SET applied_coupon_code = ?, updated_at = ? WHERE id = ?`, [
+      coupon.code,
+      new Date().toISOString(),
+      cartRow.id,
+    ]);
+    await invalidateUserLeases(tx, user.id, "COUPON_CHANGED");
+  });
+
+  return viewCart(user, "rest");
+}
+
+export async function removeCouponFromCart(user: UserProfile): Promise<CartView> {
+  await ensureDatabaseReady();
+  await withTransaction(async (tx) => {
+    const cartRow = await ensureCart(tx, user.id);
+    await tx.run(`UPDATE carts SET applied_coupon_code = NULL, updated_at = ? WHERE id = ?`, [
+      new Date().toISOString(),
+      cartRow.id,
+    ]);
+    await invalidateUserLeases(tx, user.id, "COUPON_REMOVED");
+  });
+  return viewCart(user, "rest");
 }
 
 // ============================================================
@@ -929,7 +985,33 @@ export async function viewCart(
     };
   });
 
-  const pricing = calculatePricing(items, weather);
+  const basePricing = calculatePricing(items, weather);
+  let pricing = { ...basePricing };
+  if (cartRow.applied_coupon_code && items.length > 0) {
+    const coupon = await getCouponForUser(db, user.id, cartRow.applied_coupon_code);
+    const baseDelivery = basePricing.subtotal_inr >= 499 ? 0 : 39;
+    const evalC = evaluateCouponDiscount(coupon, basePricing.subtotal_inr, baseDelivery);
+    if (evalC.valid && coupon) {
+      const totalAfterDiscount = Math.max(1, basePricing.total_inr - evalC.discount_inr);
+      pricing = {
+        ...basePricing,
+        discount_inr: evalC.discount_inr,
+        coupon_code: coupon.code,
+        coupon_title: coupon.title,
+        coupon_error: null,
+        total_inr: totalAfterDiscount,
+        requires_high_value_confirm: totalAfterDiscount > HIGH_VALUE_THRESHOLD_INR,
+      };
+    } else {
+      pricing = {
+        ...basePricing,
+        discount_inr: 0,
+        coupon_code: cartRow.applied_coupon_code,
+        coupon_title: coupon?.title ?? null,
+        coupon_error: evalC.reason || "Coupon no longer applies to this cart.",
+      };
+    }
+  }
   if (pricing.requires_high_value_confirm) {
     warnings.push({
       code: "HIGH_VALUE_STEP_UP_REQUIRED",
@@ -1100,6 +1182,8 @@ export interface PlaceOrderInput {
   idempotency_key?: string;
   payment_method?: PaymentMethod;
   payment_upi_id?: string | null;
+  delivery_address?: string | null;
+  require_delivery_address?: boolean;
 }
 
 export async function placeOrder(
@@ -1297,6 +1381,16 @@ export async function placeOrder(
       );
     }
 
+    const resolvedAddress =
+      (input.delivery_address?.trim() || user.delivery_address?.trim() || "").slice(0, 300) || null;
+    if (input.require_delivery_address && (!resolvedAddress || resolvedAddress.length < 5)) {
+      throw new CommerceError(
+        "MISSING_DELIVERY_ADDRESS",
+        "Please enter and save a delivery address (street, area, or landmark) before placing your order.",
+        400
+      );
+    }
+
     const paymentMethod: PaymentMethod = input.payment_method ?? "COD";
     const paymentUpiId =
       paymentMethod === "UPI" && input.payment_upi_id?.trim()
@@ -1312,6 +1406,13 @@ export async function placeOrder(
     const paymentStatus: PaymentStatus =
       paymentMethod === "COD" ? "PAY_ON_DELIVERY" : "PAID_SANDBOX";
 
+    // Atomically mark applied coupon used (if valid discount > 0)
+    const appliedCouponCode =
+      cart.pricing.coupon_code && (cart.pricing.discount_inr ?? 0) > 0
+        ? cart.pricing.coupon_code
+        : null;
+    const appliedDiscountInr = appliedCouponCode ? Number(cart.pricing.discount_inr ?? 0) : 0;
+
     // Atomically consume the single-use lease
     const consumeRes = await tx.run(
       `UPDATE checkout_leases SET used_at = ?
@@ -1323,6 +1424,21 @@ export async function placeOrder(
     }
 
     const orderId = `ord_${crypto.randomUUID().slice(0, 10)}`;
+    if (appliedCouponCode) {
+      const couponRes = await tx.run(
+        `UPDATE coupons SET used_at = ?, order_id = ?
+         WHERE code = ? AND user_id = ? AND used_at IS NULL AND expires_at > ?`,
+        [nowIso, orderId, appliedCouponCode, user.id, nowIso]
+      );
+      if (couponRes.changes !== 1) {
+        throw new CommerceError(
+          "COUPON_ALREADY_USED",
+          `Coupon '${appliedCouponCode}' is no longer available. Refresh your bill and try again.`,
+          409
+        );
+      }
+    }
+
     const nextTransitionAt = new Date(
       new Date(nowIso).getTime() + getSimulatorStageSeconds() * 1000
     ).toISOString();
@@ -1332,8 +1448,9 @@ export async function placeOrder(
         items_snapshot_json, subtotal_inr, delivery_fee_inr, taxes_inr, total_inr,
         requires_high_value_confirm, high_value_confirmed, weather_condition,
         status, eta_mins, prep_mins, travel_mins, weather_buffer_mins,
-        placed_at, updated_at, next_transition_at, payment_method, payment_status, payment_upi_id
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PLACED', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        placed_at, updated_at, next_transition_at, payment_method, payment_status, payment_upi_id,
+        delivery_address, discount_inr, coupon_code
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PLACED', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         orderId,
         user.id,
@@ -1359,8 +1476,18 @@ export async function placeOrder(
         paymentMethod,
         paymentStatus,
         paymentUpiId,
+        resolvedAddress,
+        appliedDiscountInr,
+        appliedCouponCode,
       ]
     );
+    if (resolvedAddress && !user.delivery_address) {
+      await tx.run(`UPDATE users SET delivery_address = ?, updated_at = ? WHERE id = ?`, [
+        resolvedAddress,
+        nowIso,
+        user.id,
+      ]);
+    }
 
     const payLabel =
       paymentMethod === "COD"
@@ -1409,7 +1536,7 @@ export async function placeOrder(
 
     // Clear cart items after successful order placement
     await tx.run(`DELETE FROM cart_items WHERE cart_id = ?`, [cart.cart_id]);
-    await tx.run(`UPDATE carts SET restaurant_id = NULL, updated_at = ? WHERE id = ?`, [
+    await tx.run(`UPDATE carts SET restaurant_id = NULL, applied_coupon_code = NULL, updated_at = ? WHERE id = ?`, [
       nowIso,
       cart.cart_id,
     ]);
@@ -1435,6 +1562,9 @@ export async function placeOrder(
       subtotal_inr: cart.pricing.subtotal_inr,
       delivery_fee_inr: cart.pricing.delivery_fee_inr,
       taxes_inr: cart.pricing.taxes_inr,
+      discount_inr: appliedDiscountInr,
+      coupon_code: appliedCouponCode,
+      delivery_address: resolvedAddress,
       total_inr: cart.pricing.total_inr,
       requires_high_value_confirm: requiresHighValue,
       high_value_confirmed: requiresHighValue && Boolean(input.confirm_high_value),
@@ -1532,6 +1662,9 @@ function mapOrderRow(row: OrderRow, events?: OrderEventRecord[]): OrderRecord {
     subtotal_inr: Number(row.subtotal_inr),
     delivery_fee_inr: Number(row.delivery_fee_inr),
     taxes_inr: Number(row.taxes_inr),
+    discount_inr: Number(row.discount_inr ?? 0),
+    coupon_code: row.coupon_code ?? null,
+    delivery_address: row.delivery_address ?? null,
     total_inr: Number(row.total_inr),
     requires_high_value_confirm: Boolean(row.requires_high_value_confirm),
     high_value_confirmed: Boolean(row.high_value_confirmed),
@@ -1679,7 +1812,7 @@ export async function trackOrder(
       city: restMeta?.city,
       area: restMeta?.area,
       distanceKm: restMeta?.distance_km,
-      deliveryAddress: user.delivery_address,
+      deliveryAddress: mapped.delivery_address || user.delivery_address,
     });
     return mapped;
   });
@@ -1714,7 +1847,7 @@ export async function listOrdersForUser(user: UserProfile): Promise<OrderRecord[
         city: restMeta?.city,
         area: restMeta?.area,
         distanceKm: restMeta?.distance_km,
-        deliveryAddress: user.delivery_address,
+        deliveryAddress: mapped.delivery_address || user.delivery_address,
       });
       out.push(mapped);
     }

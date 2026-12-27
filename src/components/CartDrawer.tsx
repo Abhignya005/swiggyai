@@ -3,41 +3,68 @@
 import React, { useEffect, useState } from "react";
 import {
   Banknote,
+  Briefcase,
+  Check,
   Clock,
   CloudRain,
   CreditCard,
+  Gift,
+  Home,
+  MapPin,
   Minus,
   Plus,
   ShoppingBag,
   Smartphone,
+  Tag,
   Trash2,
   X,
 } from "lucide-react";
 import { getDishImage } from "@/lib/ui/food-images";
-import type { CartView, OrderRecord, PaymentMethod } from "@/lib/types";
+import type { CartView, OrderRecord, PaymentMethod, UserProfile } from "@/lib/types";
 import { AllergenWarning, GradientButton } from "./ui/Glass";
+import { UpiQrScanner } from "./UpiQrScanner";
 
 export function CartDrawer({
   open,
   onClose,
   cart,
+  user,
   token,
   onCartUpdated,
+  onUserUpdated,
   onOrderPlaced,
+  onOpenGames,
 }: {
   open: boolean;
   onClose: () => void;
   cart: CartView | null;
+  user?: UserProfile | null;
   token: string;
   onCartUpdated: (cart: CartView) => void;
+  onUserUpdated?: (user: UserProfile) => void;
   onOrderPlaced: (order: OrderRecord) => void;
+  onOpenGames?: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hvChecked, setHvChecked] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("UPI");
+  const [upiMode, setUpiMode] = useState<"qr" | "id">("qr");
   const [upiId, setUpiId] = useState("");
+  const [qrConfirmed, setQrConfirmed] = useState(false);
   const [leaseSecondsLeft, setLeaseSecondsLeft] = useState<number>(0);
+
+  // Delivery address (MANDATORY before placing an order)
+  const [addressDraft, setAddressDraft] = useState("");
+  const [addressTag, setAddressTag] = useState<"Home" | "Work" | "Other">("Home");
+  const [addressSavedMsg, setAddressSavedMsg] = useState<string | null>(null);
+
+  // Coupon code entry
+  const [couponInput, setCouponInput] = useState("");
+
+  useEffect(() => {
+    setAddressDraft(user?.delivery_address || "");
+  }, [user?.delivery_address, open]);
 
   useEffect(() => {
     setHvChecked(false);
@@ -63,6 +90,43 @@ export function CartDrawer({
   }, [cart?.active_lease?.expires_at]);
 
   if (!open) return null;
+
+  const trimmedAddress = addressDraft.trim();
+  const hasValidAddress = trimmedAddress.length >= 5;
+
+  async function saveAddress(): Promise<boolean> {
+    if (trimmedAddress.length < 5) {
+      setError("Please enter a complete delivery address (at least 5 characters).");
+      return false;
+    }
+    setBusy(true);
+    setError(null);
+    setAddressSavedMsg(null);
+    try {
+      const tagged =
+        trimmedAddress.startsWith("Home:") ||
+        trimmedAddress.startsWith("Work:") ||
+        trimmedAddress.startsWith("Other:")
+          ? trimmedAddress
+          : `${addressTag}: ${trimmedAddress}`;
+      const res = await fetch("/api/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ delivery_address: tagged }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.message || "Could not save delivery address.");
+        return false;
+      }
+      setAddressDraft(tagged);
+      setAddressSavedMsg("Saved");
+      onUserUpdated?.(json.user);
+      return true;
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function updateQty(dishId: string, nextQty: number) {
     setBusy(true);
@@ -96,7 +160,49 @@ export function CartDrawer({
     }
   }
 
+  async function handleApplyCoupon(e: React.FormEvent) {
+    e.preventDefault();
+    const code = couponInput.trim().toUpperCase();
+    if (!code) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/cart/coupon", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ code }),
+      });
+      const json = await res.json();
+      if (!res.ok) setError(json.message || "Coupon could not be applied.");
+      else {
+        setCouponInput("");
+        onCartUpdated(json.cart);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleRemoveCoupon() {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/cart/coupon", {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const json = await res.json();
+      if (res.ok) onCartUpdated(json.cart);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handlePreview() {
+    if (!hasValidAddress) {
+      setError("Please enter your delivery address before reviewing your bill.");
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -118,9 +224,27 @@ export function CartDrawer({
 
   async function handlePlaceOrder() {
     if (!cart?.active_lease) return;
+    if (!hasValidAddress) {
+      setError("Delivery address is required before placing an order.");
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
+      const finalAddress =
+        trimmedAddress.startsWith("Home:") ||
+        trimmedAddress.startsWith("Work:") ||
+        trimmedAddress.startsWith("Other:")
+          ? trimmedAddress
+          : `${addressTag}: ${trimmedAddress}`;
+
+      const finalUpiId =
+        paymentMethod === "UPI"
+          ? upiMode === "qr"
+            ? "qr-scan@sandbox"
+            : upiId.trim() || undefined
+          : undefined;
+
       const res = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -129,7 +253,8 @@ export function CartDrawer({
           confirm_high_value: cart.active_lease.requires_high_value_confirm ? hvChecked : false,
           step_up_ack: hvChecked ? "User confirmed high-value order" : undefined,
           payment_method: paymentMethod,
-          payment_upi_id: paymentMethod === "UPI" && upiId.trim() ? upiId.trim() : undefined,
+          payment_upi_id: finalUpiId,
+          delivery_address: finalAddress,
         }),
       });
       const json = await res.json();
@@ -138,6 +263,10 @@ export function CartDrawer({
       } else {
         const cartRes = await fetch("/api/cart", { headers: { Authorization: `Bearer ${token}` } });
         if (cartRes.ok) onCartUpdated(await cartRes.json());
+        if (user && !user.delivery_address) {
+          onUserUpdated?.({ ...user, delivery_address: finalAddress });
+        }
+        setQrConfirmed(false);
         onOrderPlaced(json.order);
         onClose();
       }
@@ -218,6 +347,78 @@ export function CartDrawer({
                 </div>
               )}
 
+              {/* Mandatory Delivery Address Picker */}
+              <div
+                className={`rounded-2xl border p-3.5 space-y-2.5 text-xs ${
+                  hasValidAddress
+                    ? "bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-300/70 dark:border-emerald-500/30"
+                    : "bg-amber-50/80 dark:bg-amber-950/25 border-amber-400/80 dark:border-amber-500/40"
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-stone-900 dark:text-[#FFF8F0] inline-flex items-center gap-1.5">
+                    <MapPin className={`w-3.5 h-3.5 ${hasValidAddress ? "text-emerald-600" : "text-amber-600"}`} />
+                    Delivery Address <span className="text-red-600">*</span>
+                  </span>
+                  {addressSavedMsg ? (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                      <Check className="w-3 h-3" /> {addressSavedMsg}
+                    </span>
+                  ) : !hasValidAddress ? (
+                    <span className="text-[10px] font-bold text-amber-800 dark:text-amber-300">
+                      Required to order
+                    </span>
+                  ) : null}
+                </div>
+
+                <div className="flex gap-1.5">
+                  {(
+                    [
+                      { id: "Home", icon: Home },
+                      { id: "Work", icon: Briefcase },
+                      { id: "Other", icon: MapPin },
+                    ] as const
+                  ).map((t) => {
+                    const Icon = t.icon;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setAddressTag(t.id)}
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold border transition ${
+                          addressTag === t.id
+                            ? "bg-stone-900 dark:bg-white text-white dark:text-stone-900 border-transparent"
+                            : "bg-white dark:bg-white/5 text-stone-600 dark:text-stone-300 border-stone-200 dark:border-white/15"
+                        }`}
+                      >
+                        <Icon className="w-2.5 h-2.5" /> {t.id}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    value={addressDraft}
+                    onChange={(e) => {
+                      setAddressDraft(e.target.value);
+                      setAddressSavedMsg(null);
+                    }}
+                    placeholder={`Flat / Street / Landmark in ${user?.default_city || "your city"}`}
+                    className="flex-1 min-w-0 rounded-xl border border-stone-200 dark:border-white/15 bg-white dark:bg-black/40 px-3 py-2 text-xs text-stone-900 dark:text-white placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-[#FF5E2B]/40"
+                  />
+                  <button
+                    type="button"
+                    disabled={busy || !hasValidAddress}
+                    onClick={() => void saveAddress()}
+                    className="rounded-xl bg-stone-900 dark:bg-white dark:text-stone-900 text-white px-3 py-2 text-[11px] font-bold shrink-0 disabled:opacity-40"
+                  >
+                    Save
+                  </button>
+                </div>
+              </div>
+
               {/* Dish Thumbnails & Steppers */}
               <div className="space-y-2.5">
                 {cart.items.map((item) => (
@@ -264,6 +465,67 @@ export function CartDrawer({
                 ))}
               </div>
 
+              {/* Coupons & Brain Games Offer Box */}
+              <div className="rounded-2xl bg-stone-50 dark:bg-white/[0.05] border border-stone-200 dark:border-white/10 p-3.5 space-y-2.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-stone-900 dark:text-[#FFF8F0] inline-flex items-center gap-1.5">
+                    <Tag className="w-3.5 h-3.5 text-[#FF5E2B]" />
+                    Coupons &amp; Offers
+                  </span>
+                  {onOpenGames && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenGames();
+                      }}
+                      className="inline-flex items-center gap-1 text-[10px] font-bold text-[#FF5E2B] dark:text-[#FFB347] hover:underline"
+                    >
+                      <Gift className="w-3 h-3" /> Play Brain Game
+                    </button>
+                  )}
+                </div>
+
+                {cart.pricing.coupon_code && (cart.pricing.discount_inr ?? 0) > 0 ? (
+                  <div className="flex items-center justify-between rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300/70 dark:border-emerald-500/30 px-3 py-2 text-emerald-900 dark:text-emerald-200">
+                    <div>
+                      <span className="font-mono font-extrabold">{cart.pricing.coupon_code}</span>
+                      <span className="ml-1.5 text-[11px]">saved ₹{cart.pricing.discount_inr}!</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleRemoveCoupon()}
+                      disabled={busy}
+                      className="text-[10px] font-bold text-red-600 dark:text-red-400 hover:underline"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ) : (
+                  <form onSubmit={handleApplyCoupon} className="flex gap-1.5">
+                    <input
+                      type="text"
+                      value={couponInput}
+                      onChange={(e) => setCouponInput(e.target.value)}
+                      placeholder="Enter code (e.g. TG25-A1B2C3)"
+                      className="flex-1 min-w-0 rounded-xl border border-stone-200 dark:border-white/15 bg-white dark:bg-black/40 px-3 py-1.5 text-xs font-mono uppercase text-stone-900 dark:text-white placeholder:normal-case placeholder:font-sans"
+                    />
+                    <button
+                      type="submit"
+                      disabled={busy || !couponInput.trim()}
+                      className="rounded-xl border border-[#FF5E2B]/50 px-3 py-1.5 text-[11px] font-bold text-[#C2410C] dark:text-[#FFB347] disabled:opacity-40"
+                    >
+                      Apply
+                    </button>
+                  </form>
+                )}
+                {cart.pricing.coupon_error && (
+                  <p className="text-[10px] text-amber-700 dark:text-amber-300">
+                    {cart.pricing.coupon_error}
+                  </p>
+                )}
+              </div>
+
               {/* Warnings */}
               {cart.policy_warnings.map((w, i) => (
                 <AllergenWarning key={i} message={w.message} />
@@ -290,13 +552,19 @@ export function CartDrawer({
                   <span>GST (5%)</span>
                   <span>₹{cart.pricing.taxes_inr}</span>
                 </div>
+                {(cart.pricing.discount_inr ?? 0) > 0 && (
+                  <div className="flex justify-between font-semibold text-emerald-700 dark:text-emerald-400">
+                    <span>Coupon ({cart.pricing.coupon_code})</span>
+                    <span>−₹{cart.pricing.discount_inr}</span>
+                  </div>
+                )}
                 <div className="flex justify-between border-t border-stone-200 dark:border-white/10 pt-2.5 text-sm font-extrabold text-stone-900 dark:text-[#FFF8F0]">
                   <span>Total Payable</span>
                   <span>₹{cart.pricing.total_inr}</span>
                 </div>
               </div>
 
-              {/* Payment Method Selector (UPI / Cash on Delivery / Card) */}
+              {/* Payment Method Selector (UPI w/ QR Scanner / Cash on Delivery / Card) */}
               <div className="rounded-2xl bg-stone-50 dark:bg-white/[0.05] border border-stone-200 dark:border-white/10 p-4 space-y-2.5 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-stone-900 dark:text-[#FFF8F0]">
@@ -338,13 +606,49 @@ export function CartDrawer({
                   })}
                 </div>
                 {paymentMethod === "UPI" && (
-                  <input
-                    type="text"
-                    value={upiId}
-                    onChange={(e) => setUpiId(e.target.value)}
-                    placeholder="Optional UPI ID (e.g. name@okaxis)"
-                    className="w-full rounded-xl border border-stone-200 dark:border-white/15 bg-white dark:bg-white/5 px-3 py-2 text-xs text-stone-900 dark:text-white placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-[#FF5E2B]/40"
-                  />
+                  <div className="space-y-2.5">
+                    <div className="flex gap-1.5 rounded-xl bg-stone-200/70 dark:bg-white/10 p-1">
+                      <button
+                        type="button"
+                        onClick={() => setUpiMode("qr")}
+                        className={`flex-1 rounded-lg py-1 text-[10px] font-bold transition ${
+                          upiMode === "qr"
+                            ? "bg-white dark:bg-[#2D201B] text-stone-900 dark:text-white shadow-sm"
+                            : "text-stone-600 dark:text-stone-300"
+                        }`}
+                      >
+                        Scan QR Code
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setUpiMode("id")}
+                        className={`flex-1 rounded-lg py-1 text-[10px] font-bold transition ${
+                          upiMode === "id"
+                            ? "bg-white dark:bg-[#2D201B] text-stone-900 dark:text-white shadow-sm"
+                            : "text-stone-600 dark:text-stone-300"
+                        }`}
+                      >
+                        Enter UPI ID
+                      </button>
+                    </div>
+
+                    {upiMode === "qr" ? (
+                      <UpiQrScanner
+                        amountInr={cart.pricing.total_inr}
+                        restaurantName={cart.restaurant?.name}
+                        confirmed={qrConfirmed}
+                        onQrConfirmed={() => setQrConfirmed(true)}
+                      />
+                    ) : (
+                      <input
+                        type="text"
+                        value={upiId}
+                        onChange={(e) => setUpiId(e.target.value)}
+                        placeholder="Optional UPI ID (e.g. name@okaxis)"
+                        className="w-full rounded-xl border border-stone-200 dark:border-white/15 bg-white dark:bg-white/5 px-3 py-2 text-xs text-stone-900 dark:text-white placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-[#FF5E2B]/40"
+                      />
+                    )}
+                  </div>
                 )}
                 {paymentMethod === "COD" && (
                   <p className="text-[11px] text-stone-600 dark:text-[#C4B5A8]">
@@ -390,7 +694,11 @@ export function CartDrawer({
         {/* Sticky Checkout Actions */}
         {cart && cart.items.length > 0 && (
           <div className="border-t border-stone-200/70 dark:border-white/10 p-4 pb-safe space-y-2">
-            {!lease ? (
+            {!hasValidAddress ? (
+              <div className="w-full rounded-full bg-amber-100 dark:bg-amber-950/60 border border-amber-400/70 px-4 py-3 text-center text-xs font-bold text-amber-900 dark:text-amber-200">
+                Enter delivery address above to continue
+              </div>
+            ) : !lease ? (
               <button
                 onClick={handlePreview}
                 disabled={busy}
